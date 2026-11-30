@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShiftEditForm } from "./ShiftEditForm";
 import { RelaxationEditForm } from "./RelaxationEditForm";
+import { TicketTargetEditForm } from "./TicketTargetEditForm";
 import { OffDaysEditForm } from "./OffDaysEditForm";
 import { DeviceMappingForm } from "./DeviceMappingForm";
 import { SupportAgentToggle } from "./SupportAgentToggle";
@@ -25,6 +26,7 @@ export function EmployeeSettingsButton({
   deviceUserId,
   isSupport,
   relaxMinutes,
+  ticketTarget,
   isLead,
   disabledAt,
   isAdmin,
@@ -37,6 +39,7 @@ export function EmployeeSettingsButton({
   deviceUserId: string | null;
   isSupport: boolean;
   relaxMinutes: number;
+  ticketTarget: number;
   isLead: boolean;
   disabledAt: string | null;
   /** The target is an administrator — hide the support / team-lead / disable controls. */
@@ -94,6 +97,7 @@ export function EmployeeSettingsButton({
               <OffDaysEditForm employeeId={employeeId} initialOffDays={offDays} />
               <DeviceMappingForm employeeId={employeeId} initialValue={deviceUserId} />
               {!isAdmin && <SupportAgentToggle employeeId={employeeId} initialIsSupport={isSupport} />}
+              {isSupport && <TicketTargetEditForm employeeId={employeeId} initialTarget={ticketTarget} />}
               {!isAdmin && <TeamLeadToggle employeeId={employeeId} initialIsLead={isLead} />}
               {!isAdmin && (
                 <DisableEmployeeControl employeeId={employeeId} employeeName={employeeName} disabledAt={disabledAt} />

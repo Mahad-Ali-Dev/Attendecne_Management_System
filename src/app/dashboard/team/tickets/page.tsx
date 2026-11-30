@@ -70,6 +70,7 @@ export default async function TeamTicketsPage({ searchParams }: { searchParams: 
       avatarUrl: agent.avatar_url,
       monthTotal,
       allTime: allTimeByUser.get(agent.id) ?? 0,
+      ticketTarget: agent.ticket_target ?? 90,
       days: dayKeys.map((d) => ({ date: d, count: m?.get(d) ?? 0 })),
     };
   });

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { Modal } from "@/components/Modal";
 import { formatDate } from "@/lib/format";
-import { TICKET_DAILY_TARGET } from "@/lib/payroll";
 import { upsertTicketReport, deleteTicketReport } from "@/app/admin/employees/actions";
 import { ChevronDown, ExternalLink, Pencil, Trash2, Plus, Loader2 } from "lucide-react";
 
@@ -17,6 +16,8 @@ export interface AgentTicketRow {
   avatarUrl: string | null;
   monthTotal: number;
   allTime: number;
+  /** This agent's daily ticket target — days above it count as extra. */
+  ticketTarget: number;
   /** Every day of the selected month (up to today for the current month), zero-filled. */
   days: { date: string; count: number }[];
 }
@@ -118,7 +119,7 @@ export function TicketsAgentList({
         <span className="w-6 text-center">#</span>
         <span className="flex-1">Agent</span>
         <span className="w-20 text-right">Avg / day</span>
-        <span className="w-16 text-right">Extra 90+</span>
+        <span className="w-16 text-right">Extra</span>
         <span className="w-28 text-right">{monthShort} total</span>
         <span className="w-24 text-right">All time</span>
         <span className="w-5" />
@@ -129,8 +130,8 @@ export function TicketsAgentList({
         // Average over the days the agent actually logged tickets this month.
         const loggedDays = row.days.filter((d) => d.count > 0).length;
         const avgPerDay = loggedDays > 0 ? (row.monthTotal / loggedDays).toFixed(1) : "—";
-        // Tickets solved above the 90/day target this month (drives the ticket bonus).
-        const extra = row.days.reduce((s, d) => s + Math.max(0, d.count - TICKET_DAILY_TARGET), 0);
+        // Tickets solved above this agent's daily target this month (drives the ticket bonus).
+        const extra = row.days.reduce((s, d) => s + Math.max(0, d.count - row.ticketTarget), 0);
         return (
           <div key={row.id}>
             <button
@@ -156,7 +157,7 @@ export function TicketsAgentList({
                   {extra}
                 </div>
                 <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400 sm:hidden">
-                  Extra 90+
+                  Extra
                 </div>
               </div>
               <div className="w-28 text-right">

@@ -43,6 +43,9 @@ create table if not exists public.profiles (
   -- minus this. Defaults to 90 minutes (a 9-hour shift ⇒ a 7.5-hour target);
   -- an admin can raise or lower it per employee.
   relax_minutes   integer     not null default 90,
+  -- Daily support-ticket target. Tickets solved above this on a day are "extra"
+  -- and earn the ticket bonus. Admin-set per employee; defaults to 90.
+  ticket_target   integer     not null default 90,
   -- The team lead this employee reports to (another profile whose role is
   -- 'TEAM_LEAD'), or NULL if they're not on anyone's team. Admin-managed. A
   -- team lead sees their members' attendance, hours, leave, productivity and
@@ -68,6 +71,8 @@ alter table public.profiles add column if not exists disabled_at date;
 alter table public.profiles add column if not exists is_support boolean not null default false;
 -- Per-employee tracker relaxation (break) allowance in minutes; 90 by default.
 alter table public.profiles add column if not exists relax_minutes integer not null default 90;
+-- Per-employee daily support-ticket target; 90 by default.
+alter table public.profiles add column if not exists ticket_target integer not null default 90;
 -- Team-lead role + team membership, added later. Widen the role check to allow
 -- 'TEAM_LEAD', then add the self-referencing link from a member to their lead.
 alter table public.profiles drop constraint if exists profiles_role_check;

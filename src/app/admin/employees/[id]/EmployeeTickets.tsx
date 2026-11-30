@@ -7,7 +7,6 @@ import { Modal } from "@/components/Modal";
 import { StatCard } from "@/components/StatCard";
 import { TicketsChart, type TicketChartRow } from "@/components/TicketsChart";
 import { formatDate, pktNow } from "@/lib/format";
-import { TICKET_DAILY_TARGET } from "@/lib/payroll";
 import type { TicketReport } from "@/lib/types";
 import { Ticket, CalendarDays, Gauge, Sigma, Plus, Pencil, Trash2, Loader2, Zap } from "lucide-react";
 
@@ -32,6 +31,7 @@ export function EmployeeTickets({
   ticketsAllTime,
   employeeId,
   editable = false,
+  ticketTarget = 90,
 }: {
   monthLabel: string;
   /** First and last day (YYYY-MM-DD) of the selected month to chart, capped to today. */
@@ -44,6 +44,8 @@ export function EmployeeTickets({
   employeeId?: string;
   /** Show the admin add / edit / delete controls. */
   editable?: boolean;
+  /** This agent's daily ticket target (tickets above it are "extra"). */
+  ticketTarget?: number;
 }) {
   const router = useRouter();
   const [view, setView] = useState<"chart" | "table">("chart");
@@ -58,8 +60,8 @@ export function EmployeeTickets({
   const todayKey = pktNow().toISOString().slice(0, 10);
   const daysLogged = monthEntries.length;
   const avgPerDay = daysLogged > 0 ? ticketsThisMonth / daysLogged : 0;
-  // Tickets solved above the 90/day target this month (counts toward the ticket bonus).
-  const extraTickets = monthEntries.reduce((s, e) => s + Math.max(0, e.tickets_solved - TICKET_DAILY_TARGET), 0);
+  // Tickets solved above this agent's daily target this month (counts toward the ticket bonus).
+  const extraTickets = monthEntries.reduce((s, e) => s + Math.max(0, e.tickets_solved - ticketTarget), 0);
 
   // One bar per calendar day in the month (zero-filled), so the daily shape
   // reads at a glance — the table still lists only days with a real entry.
@@ -149,7 +151,7 @@ export function EmployeeTickets({
         />
         <StatCard
           icon={<Zap className="h-5 w-5" />}
-          label="Extra (90+)"
+          label={`Extra (>${ticketTarget})`}
           value={extraTickets}
           accent={extraTickets > 0 ? "text-sky-600" : "text-navy"}
         />

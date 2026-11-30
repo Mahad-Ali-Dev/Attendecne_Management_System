@@ -73,6 +73,7 @@ export default async function AdminTicketsPage({
       avatarUrl: agent.avatar_url,
       monthTotal,
       allTime: allTimeByUser.get(agent.id) ?? 0,
+      ticketTarget: agent.ticket_target ?? 90,
       // One entry per day of the month (zero-filled) for the expandable table.
       days: dayKeys.map((d) => ({ date: d, count: m?.get(d) ?? 0 })),
     };

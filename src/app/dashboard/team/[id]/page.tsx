@@ -401,6 +401,7 @@ export default async function TeamMemberDetail({
           monthEntries={monthTicketRows}
           ticketsThisMonth={ticketsThisMonth}
           ticketsAllTime={ticketsAllTime}
+          ticketTarget={member.ticket_target ?? 90}
         />
       )}
     </div>

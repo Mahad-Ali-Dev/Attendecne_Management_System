@@ -313,6 +313,34 @@ export async function updateEmployeeRelaxMinutes(employeeId: string, relaxMinute
   return { ok: true };
 }
 
+/**
+ * Sets a support agent's daily ticket target. Tickets solved above it on a day
+ * are "extra" and earn the ticket bonus, so raising it makes the bonus harder
+ * to reach. Defaults to 90; clamped to 1–1000.
+ */
+export async function updateEmployeeTicketTarget(employeeId: string, ticketTarget: number) {
+  await requireAdmin();
+  const supabase = createClient();
+
+  if (!Number.isInteger(ticketTarget) || ticketTarget < 1) {
+    return { error: "Enter a whole number of tickets (1 or more)." };
+  }
+  if (ticketTarget > 1000) {
+    return { error: "That daily target is unusually high — please check it." };
+  }
+
+  const { error } = await supabase.from("profiles").update({ ticket_target: ticketTarget }).eq("id", employeeId);
+
+  if (error) return { error: error.message };
+  // The target drives extra-ticket counts and the ticket bonus everywhere.
+  revalidatePath(`/admin/employees/${employeeId}`);
+  revalidatePath("/admin/tickets");
+  revalidatePath("/admin/salary");
+  revalidatePath("/dashboard/tickets");
+  revalidatePath("/dashboard/team/tickets");
+  return { ok: true };
+}
+
 /** Builds a UTC ISO timestamp from a PKT (UTC+5) work date + wall-clock time. */
 function pktToISOString(workDate: string, time: string): string {
   return new Date(`${workDate}T${time}:00+05:00`).toISOString();

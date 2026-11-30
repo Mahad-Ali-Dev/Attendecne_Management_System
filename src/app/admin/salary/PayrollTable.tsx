@@ -190,6 +190,7 @@ export function PayrollTable({
                         attendance={attendanceByUser.get(emp.id) ?? []}
                         leaveRequests={leaveByUser.get(emp.id) ?? []}
                         tickets={ticketsByUser.get(emp.id) ?? []}
+                        ticketTarget={emp.ticket_target ?? 90}
                         existingSlip={slip}
                         previousSlip={previousSlipByUser.get(emp.id)}
                         onSaved={() => setExpanded(null)}

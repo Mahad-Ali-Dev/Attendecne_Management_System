@@ -24,6 +24,8 @@ export interface Profile {
   is_support: boolean;
   /** Minutes of paid relaxation / break per working day before the tracker target applies (default 90). */
   relax_minutes: number;
+  /** Daily support-ticket target; tickets above it earn the ticket bonus (default 90). */
+  ticket_target: number;
   /** The team lead this employee reports to, or null if on no team. */
   team_lead_id: string | null;
   created_at: string;

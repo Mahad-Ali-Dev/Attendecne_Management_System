@@ -26,6 +26,7 @@ export function SalarySlipEditor({
   attendance,
   leaveRequests,
   tickets,
+  ticketTarget,
   shiftStart,
   shiftEnd,
   offDays,
@@ -35,6 +36,7 @@ export function SalarySlipEditor({
   attendance: Attendance[];
   leaveRequests: LeaveRequest[];
   tickets: TicketReport[];
+  ticketTarget: number;
   shiftStart: string;
   shiftEnd: string;
   offDays?: number[];
@@ -100,6 +102,7 @@ export function SalarySlipEditor({
               attendance={attendance}
               leaveRequests={leaveRequests}
               tickets={tickets}
+              ticketTarget={ticketTarget}
               existingSlip={existingSlip}
               previousSlip={previousSlip}
             />

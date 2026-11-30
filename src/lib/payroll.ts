@@ -133,20 +133,22 @@ export function autoBonus(basicSalary: number, extraDays: number): number {
   return Math.round(extraDays * dailyRate(basicSalary));
 }
 
-// Support-ticket bonus. Agents are expected to solve TICKET_DAILY_TARGET tickets
-// a day; anything above that on a day is an "extra ticket". The per-ticket rate
-// is the basic salary divided by TICKET_BONUS_DIVISOR (90/day × 22 days = 1980),
-// and the bonus is that rate times the month's extra tickets.
+// Support-ticket bonus. Each agent has a daily ticket target (admin-set per
+// employee, default TICKET_DAILY_TARGET). Tickets solved above the target on a
+// day are "extra". A ticket is priced at the basic salary divided by the monthly
+// target (target × 22 working days — so the default 90 gives the original ÷1980
+// rate), and the bonus is that rate times the month's extra tickets.
 export const TICKET_DAILY_TARGET = 90;
-export const TICKET_BONUS_DIVISOR = 1980;
+export const TICKET_BONUS_WORKING_DAYS = 22;
 
-/** Tickets solved above the 90/day target, summed across the given daily counts. */
-export function extraTicketsFromDaily(dailyCounts: number[]): number {
-  return dailyCounts.reduce((sum, c) => sum + Math.max(0, c - TICKET_DAILY_TARGET), 0);
+/** Tickets solved above the daily target, summed across the given daily counts. */
+export function extraTicketsFromDaily(dailyCounts: number[], target: number = TICKET_DAILY_TARGET): number {
+  return dailyCounts.reduce((sum, c) => sum + Math.max(0, c - target), 0);
 }
 
-/** Ticket bonus: (basic ÷ 1980) per extra ticket solved above 90/day. */
-export function ticketBonus(basicSalary: number, extraTickets: number): number {
+/** Ticket bonus: (basic ÷ (target × 22)) per extra ticket solved above the target. */
+export function ticketBonus(basicSalary: number, extraTickets: number, target: number = TICKET_DAILY_TARGET): number {
   if (basicSalary <= 0 || extraTickets <= 0) return 0;
-  return Math.round((basicSalary / TICKET_BONUS_DIVISOR) * extraTickets);
+  const monthlyTarget = Math.max(1, target) * TICKET_BONUS_WORKING_DAYS;
+  return Math.round((basicSalary / monthlyTarget) * extraTickets);
 }

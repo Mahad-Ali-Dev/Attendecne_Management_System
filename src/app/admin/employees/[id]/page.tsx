@@ -150,6 +150,7 @@ export default async function EmployeeDetail({
     disabled_at: profileData.disabled_at ?? null,
     is_support: profileData.is_support ?? false,
     relax_minutes: profileData.relax_minutes ?? 90,
+    ticket_target: profileData.ticket_target ?? 90,
     team_lead_id: profileData.team_lead_id ?? null,
   } as Profile;
 
@@ -303,6 +304,7 @@ export default async function EmployeeDetail({
                 deviceUserId={emp.device_user_id}
                 isSupport={emp.is_support}
                 relaxMinutes={emp.relax_minutes}
+                ticketTarget={emp.ticket_target}
                 isLead={isLead}
                 disabledAt={emp.disabled_at}
                 isAdmin={isAdmin}
@@ -378,6 +380,7 @@ export default async function EmployeeDetail({
         <EmployeeTickets
           employeeId={emp.id}
           editable
+          ticketTarget={emp.ticket_target}
           monthLabel={monthLabel}
           monthStart={hoursMonthStart}
           monthEnd={historyEnd}
@@ -394,6 +397,7 @@ export default async function EmployeeDetail({
         attendance={attendanceForSalary}
         leaveRequests={leaveRequests}
         tickets={ticketRows}
+        ticketTarget={emp.ticket_target}
         shiftStart={emp.shift_start}
         shiftEnd={emp.shift_end}
         offDays={emp.off_days}

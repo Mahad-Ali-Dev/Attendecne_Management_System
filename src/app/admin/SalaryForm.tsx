@@ -12,7 +12,7 @@ import {
   leaveDatesSet,
   ticketBonus,
   extraTicketsFromDaily,
-  TICKET_BONUS_DIVISOR,
+  TICKET_BONUS_WORKING_DAYS,
 } from "@/lib/payroll";
 import type { Attendance, LeaveRequest, SalarySlip, TicketReport } from "@/lib/types";
 import {
@@ -42,6 +42,7 @@ export function SalaryForm({
   attendance,
   leaveRequests = [],
   tickets = [],
+  ticketTarget = 90,
   existingSlip,
   previousSlip,
   onSaved,
@@ -55,6 +56,8 @@ export function SalaryForm({
   leaveRequests?: LeaveRequest[];
   /** The employee's ticket reports (one row per day) — drives the ticket bonus. */
   tickets?: TicketReport[];
+  /** This employee's daily ticket target (tickets above it are "extra"). */
+  ticketTarget?: number;
   existingSlip?: SalarySlip;
   previousSlip?: SalarySlip;
   onSaved?: () => void;
@@ -90,13 +93,18 @@ export function SalaryForm({
   const suggestedDeduction = autoDeduction(basicSalaryNum, summary.absentDays);
   const suggestedBonus = autoBonus(basicSalaryNum, summary.extraDays);
   const perDay = dailyRate(basicSalaryNum);
-  // Ticket bonus: tickets solved above 90/day this month, paid at basic ÷ 1980 each.
+  // Ticket bonus: tickets above the employee's daily target this month, paid at
+  // basic ÷ (target × 22) each.
   const extraTickets = useMemo(
-    () => extraTicketsFromDaily(tickets.filter((t) => t.work_date.slice(0, 7) === month).map((t) => t.tickets_solved)),
-    [tickets, month]
+    () =>
+      extraTicketsFromDaily(
+        tickets.filter((t) => t.work_date.slice(0, 7) === month).map((t) => t.tickets_solved),
+        ticketTarget
+      ),
+    [tickets, month, ticketTarget]
   );
-  const ticketRate = basicSalaryNum > 0 ? basicSalaryNum / TICKET_BONUS_DIVISOR : 0;
-  const suggestedTicketBonus = ticketBonus(basicSalaryNum, extraTickets);
+  const ticketRate = basicSalaryNum > 0 ? basicSalaryNum / (Math.max(1, ticketTarget) * TICKET_BONUS_WORKING_DAYS) : 0;
+  const suggestedTicketBonus = ticketBonus(basicSalaryNum, extraTickets, ticketTarget);
   const netPay =
     basicSalaryNum +
     (Number(allowances) || 0) +
@@ -239,7 +247,7 @@ export function SalaryForm({
             <span className="inline-flex flex-wrap items-center gap-1.5">
               <Ticket className="h-3.5 w-3.5 shrink-0" />
               Suggested ticket bonus: <span className="font-semibold">{formatCurrency(suggestedTicketBonus)}</span> (
-              {extraTickets} extra {extraTickets === 1 ? "ticket" : "tickets"} over 90/day ×{" "}
+              {extraTickets} extra {extraTickets === 1 ? "ticket" : "tickets"} over {ticketTarget}/day ×{" "}
               {formatCurrency(ticketRate)}/ticket)
             </span>
             <button
