@@ -7,6 +7,7 @@ import { Modal } from "@/components/Modal";
 import { StatCard } from "@/components/StatCard";
 import { TicketsChart, type TicketChartRow } from "@/components/TicketsChart";
 import { formatDate, pktNow } from "@/lib/format";
+import { TICKET_BONUS_START_DATE } from "@/lib/payroll";
 import type { TicketReport } from "@/lib/types";
 import { Ticket, CalendarDays, Gauge, Sigma, Plus, Pencil, Trash2, Loader2, Zap } from "lucide-react";
 
@@ -60,8 +61,12 @@ export function EmployeeTickets({
   const todayKey = pktNow().toISOString().slice(0, 10);
   const daysLogged = monthEntries.length;
   const avgPerDay = daysLogged > 0 ? ticketsThisMonth / daysLogged : 0;
-  // Tickets solved above this agent's daily target this month (counts toward the ticket bonus).
-  const extraTickets = monthEntries.reduce((s, e) => s + Math.max(0, e.tickets_solved - ticketTarget), 0);
+  // Tickets above this agent's daily target this month, counted only from the date
+  // the ticket bonus started (so it matches the bonus calculation).
+  const extraTickets = monthEntries.reduce(
+    (s, e) => s + (e.work_date >= TICKET_BONUS_START_DATE ? Math.max(0, e.tickets_solved - ticketTarget) : 0),
+    0
+  );
 
   // One bar per calendar day in the month (zero-filled), so the daily shape
   // reads at a glance — the table still lists only days with a real entry.

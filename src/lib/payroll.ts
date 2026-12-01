@@ -140,6 +140,10 @@ export function autoBonus(basicSalary: number, extraDays: number): number {
 // rate), and the bonus is that rate times the month's extra tickets.
 export const TICKET_DAILY_TARGET = 90;
 export const TICKET_BONUS_WORKING_DAYS = 22;
+// The ticket bonus started on this date, so extra tickets are only counted from
+// here. November therefore counts from 23 Nov onward (not the 1st); every later
+// month is fully after this date, so the whole month counts.
+export const TICKET_BONUS_START_DATE = "2026-11-23";
 
 /** Tickets solved above the daily target, summed across the given daily counts. */
 export function extraTicketsFromDaily(dailyCounts: number[], target: number = TICKET_DAILY_TARGET): number {

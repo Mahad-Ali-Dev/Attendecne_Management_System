@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { Modal } from "@/components/Modal";
 import { formatDate } from "@/lib/format";
+import { TICKET_BONUS_START_DATE } from "@/lib/payroll";
 import { upsertTicketReport, deleteTicketReport } from "@/app/admin/employees/actions";
 import { ChevronDown, ExternalLink, Pencil, Trash2, Plus, Loader2 } from "lucide-react";
 
@@ -130,8 +131,12 @@ export function TicketsAgentList({
         // Average over the days the agent actually logged tickets this month.
         const loggedDays = row.days.filter((d) => d.count > 0).length;
         const avgPerDay = loggedDays > 0 ? (row.monthTotal / loggedDays).toFixed(1) : "—";
-        // Tickets solved above this agent's daily target this month (drives the ticket bonus).
-        const extra = row.days.reduce((s, d) => s + Math.max(0, d.count - row.ticketTarget), 0);
+        // Tickets above this agent's daily target this month, counted only from the
+        // date the ticket bonus started (drives the ticket bonus).
+        const extra = row.days.reduce(
+          (s, d) => s + (d.date >= TICKET_BONUS_START_DATE ? Math.max(0, d.count - row.ticketTarget) : 0),
+          0
+        );
         return (
           <div key={row.id}>
             <button

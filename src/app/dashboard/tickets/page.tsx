@@ -5,6 +5,7 @@ import { fetchAll } from "@/lib/fetchAll";
 import { StatCard } from "@/components/StatCard";
 import { TicketLogForm } from "./TicketLogForm";
 import { pktNow } from "@/lib/format";
+import { TICKET_BONUS_START_DATE } from "@/lib/payroll";
 import type { TicketReport } from "@/lib/types";
 import { Ticket, CalendarDays, Sigma, Zap } from "lucide-react";
 
@@ -31,8 +32,13 @@ export default async function TicketsPage() {
   const monthKey = todayKey.slice(0, 7);
   const monthEntries = entries.filter((e) => e.work_date.slice(0, 7) === monthKey);
   const monthTotal = monthEntries.reduce((sum, e) => sum + e.tickets_solved, 0);
-  // Tickets solved above this agent's daily target this month (counts toward the ticket bonus).
-  const monthExtra = monthEntries.reduce((sum, e) => sum + Math.max(0, e.tickets_solved - profile.ticket_target), 0);
+  // Tickets above this agent's daily target this month, counted only from the date
+  // the ticket bonus started (so it matches the bonus calculation).
+  const monthExtra = monthEntries.reduce(
+    (sum, e) =>
+      sum + (e.work_date >= TICKET_BONUS_START_DATE ? Math.max(0, e.tickets_solved - profile.ticket_target) : 0),
+    0
+  );
   const allTimeTotal = entries.reduce((sum, e) => sum + e.tickets_solved, 0);
   const todayCount = entries.find((e) => e.work_date === todayKey)?.tickets_solved ?? 0;
 

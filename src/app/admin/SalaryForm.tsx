@@ -13,6 +13,7 @@ import {
   ticketBonus,
   extraTicketsFromDaily,
   TICKET_BONUS_WORKING_DAYS,
+  TICKET_BONUS_START_DATE,
 } from "@/lib/payroll";
 import type { Attendance, LeaveRequest, SalarySlip, TicketReport } from "@/lib/types";
 import {
@@ -98,7 +99,9 @@ export function SalaryForm({
   const extraTickets = useMemo(
     () =>
       extraTicketsFromDaily(
-        tickets.filter((t) => t.work_date.slice(0, 7) === month).map((t) => t.tickets_solved),
+        tickets
+          .filter((t) => t.work_date.slice(0, 7) === month && t.work_date >= TICKET_BONUS_START_DATE)
+          .map((t) => t.tickets_solved),
         ticketTarget
       ),
     [tickets, month, ticketTarget]
