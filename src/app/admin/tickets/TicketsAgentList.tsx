@@ -120,6 +120,7 @@ export function TicketsAgentList({
         <span className="w-6 text-center">#</span>
         <span className="flex-1">Agent</span>
         <span className="w-20 text-right">Avg / day</span>
+        <span className="w-16 text-right">Target</span>
         <span className="w-16 text-right">Extra</span>
         <span className="w-28 text-right">{monthShort} total</span>
         <span className="w-24 text-right">All time</span>
@@ -155,6 +156,12 @@ export function TicketsAgentList({
                 <div className="font-semibold tabular-nums text-navy">{avgPerDay}</div>
                 <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400 sm:hidden">
                   Avg / day
+                </div>
+              </div>
+              <div className="w-16 text-right">
+                <div className="font-semibold tabular-nums text-slate-500">{row.ticketTarget}</div>
+                <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400 sm:hidden">
+                  Target
                 </div>
               </div>
               <div className="w-16 text-right">
