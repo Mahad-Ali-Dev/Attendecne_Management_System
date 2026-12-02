@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/data";
 import { AttendanceWidget } from "./AttendanceWidget";
@@ -6,7 +7,7 @@ import { EditProfileButton } from "./EditProfileButton";
 import { ChangePasswordButton } from "./ChangePasswordButton";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Avatar } from "@/components/Avatar";
-import { formatDate, formatTime, formatTimeOfDay, hoursBetween } from "@/lib/format";
+import { formatDate, formatMonthLabel, formatTime, formatTimeOfDay, hoursBetween, shiftMonthKey } from "@/lib/format";
 import { buildAttendanceHistory } from "@/lib/hours";
 import { leaveDatesSet } from "@/lib/payroll";
 import type { Attendance, LeaveRequest } from "@/lib/types";
@@ -17,32 +18,55 @@ import {
   Building2,
   CalendarDays,
   Clock,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
-export default async function DashboardPage() {
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage({ searchParams }: { searchParams: { month?: string } }) {
   const profile = await getCurrentProfile();
   const supabase = createClient();
 
   const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
-  const historyStart = new Date(Date.parse(`${today}T00:00:00Z`) - 13 * 86_400_000).toISOString().slice(0, 10);
+  const currentMonthKey = today.slice(0, 7);
+  const requestedMonth =
+    searchParams.month && /^\d{4}-\d{2}$/.test(searchParams.month) ? searchParams.month : currentMonthKey;
+  const monthKey = requestedMonth > currentMonthKey ? currentMonthKey : requestedMonth; // no browsing into the future
+  const [year, month] = monthKey.split("-").map(Number);
+  const monthStart = `${monthKey}-01`;
+  const monthEnd = `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+  // The history walks up to today for the current month, or the whole month otherwise.
+  const historyEnd = monthEnd > today ? today : monthEnd;
+  // Yesterday..today, read separately so the check-in widget stays correct no
+  // matter which month the history filter is on.
+  const openWindowStart = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
-  const [{ data: rows }, { data: leaveData }] = await Promise.all([
+  const [{ data: openRows }, { data: monthRows }, { data: leaveData }] = await Promise.all([
     supabase
       .from("attendance")
       .select("*")
       .eq("user_id", profile.id)
-      .gte("work_date", historyStart)
+      .gte("work_date", openWindowStart)
+      .order("work_date", { ascending: false }),
+    supabase
+      .from("attendance")
+      .select("*")
+      .eq("user_id", profile.id)
+      .gte("work_date", monthStart)
+      .lte("work_date", monthEnd)
       .order("work_date", { ascending: false }),
     supabase.from("leave_requests").select("*").eq("user_id", profile.id).eq("status", "APPROVED"),
   ]);
 
-  const history = (rows ?? []) as Attendance[];
-  // Prefer a still-open shift (checked in, not yet checked out) over a
-  // strict "work_date === today" match — an evening/night shift starting
-  // before midnight is filed under yesterday's date, so a same-day-only
-  // lookup would show "Check in" instead of "Check out" for someone who's
-  // still mid-shift after midnight.
-  const todayRecord = history.find((r) => r.check_in && !r.check_out) ?? history.find((r) => r.work_date === today) ?? null;
+  const openWindow = (openRows ?? []) as Attendance[];
+  const history = (monthRows ?? []) as Attendance[];
+  // Prefer a still-open shift (checked in, not yet checked out) over a strict
+  // "work_date === today" match — an evening/night shift starting before midnight
+  // is filed under yesterday's date, so a same-day-only lookup would show
+  // "Check in" instead of "Check out" for someone still mid-shift after midnight.
+  const todayRecord =
+    openWindow.find((r) => r.check_in && !r.check_out) ?? openWindow.find((r) => r.work_date === today) ?? null;
 
   const presentDays = history.filter((r) => r.status !== "ABSENT").length;
   const approvedLeaveDates = leaveDatesSet((leaveData ?? []) as LeaveRequest[]);
@@ -50,9 +74,13 @@ export default async function DashboardPage() {
     history,
     approvedLeaveDates,
     profile.off_days,
-    historyStart,
-    today
+    monthStart,
+    historyEnd
   );
+  const monthLabel = formatMonthLabel(monthKey);
+  const prevMonthKey = shiftMonthKey(monthKey, -1);
+  const nextMonthKey = shiftMonthKey(monthKey, 1);
+  const nextDisabled = nextMonthKey > currentMonthKey;
 
   // A customer-support agent logs the day's tickets before they can check out —
   // the gate is scoped to the open shift's work day (handles overnight shifts).
@@ -126,16 +154,41 @@ export default async function DashboardPage() {
 
       {/* History */}
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div className="flex items-center gap-2 font-semibold text-navy">
-            <CalendarDays className="h-4 w-4 text-slate-400" /> Recent attendance
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+          <div>
+            <div className="flex items-center gap-2 font-semibold text-navy">
+              <CalendarDays className="h-4 w-4 text-slate-400" /> Attendance
+            </div>
+            <span className="text-xs text-slate-400">
+              {presentDays} present in {monthLabel}
+            </span>
           </div>
-          <span className="text-sm text-slate-400">{presentDays} present (last 14 days)</span>
+          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
+            <Link
+              href={`/dashboard?month=${prevMonthKey}`}
+              aria-label="Previous month"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-navy"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
+            <span className="min-w-[8rem] text-center text-sm font-semibold text-navy">{monthLabel}</span>
+            {nextDisabled ? (
+              <span className="flex h-8 w-8 items-center justify-center text-slate-200">
+                <ChevronRight className="h-4 w-4" />
+              </span>
+            ) : (
+              <Link
+                href={`/dashboard?month=${nextMonthKey}`}
+                aria-label="Next month"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-navy"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
         </div>
         {history.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-slate-400">
-            No attendance yet — check in above to get started.
-          </p>
+          <p className="px-6 py-10 text-center text-sm text-slate-400">No attendance recorded in {monthLabel}.</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-400">
