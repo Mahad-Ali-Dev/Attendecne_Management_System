@@ -13,7 +13,7 @@ import {
   leaveDatesSet,
   ticketBonus,
   extraTicketsFromDaily,
-  TICKET_BONUS_WORKING_DAYS,
+  TICKET_BONUS_RATE,
   TICKET_BONUS_START_DATE,
 } from "@/lib/payroll";
 import type { Attendance, LeaveRequest, SalarySlip, TicketReport } from "@/lib/types";
@@ -114,8 +114,9 @@ export function SalaryForm({
       ),
     [tickets, month, ticketTarget]
   );
-  const ticketRate = basicSalaryNum > 0 ? basicSalaryNum / (Math.max(1, ticketTarget) * TICKET_BONUS_WORKING_DAYS) : 0;
-  const suggestedTicketBonus = ticketBonus(basicSalaryNum, extraTickets, ticketTarget);
+  // Flat Rs. 20 per extra ticket for every employee, regardless of basic salary.
+  const ticketRate = TICKET_BONUS_RATE;
+  const suggestedTicketBonus = ticketBonus(extraTickets);
   const netPay =
     basicSalaryNum +
     (Number(allowances) || 0) +
@@ -262,7 +263,7 @@ export function SalaryForm({
           </div>
         )}
 
-        {extraTickets > 0 && basicSalaryNum > 0 && (
+        {extraTickets > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sky-50 px-3 py-2.5 text-xs text-sky-800">
             <span className="inline-flex flex-wrap items-center gap-1.5">
               <Ticket className="h-3.5 w-3.5 shrink-0" />

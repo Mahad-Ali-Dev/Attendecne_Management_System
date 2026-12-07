@@ -135,11 +135,11 @@ export function autoBonus(basicSalary: number, extraDays: number): number {
 
 // Support-ticket bonus. Each agent has a daily ticket target (admin-set per
 // employee, default TICKET_DAILY_TARGET). Tickets solved above the target on a
-// day are "extra". A ticket is priced at the basic salary divided by the monthly
-// target (target × 22 working days — so the default 90 gives the original ÷1980
-// rate), and the bonus is that rate times the month's extra tickets.
+// day are "extra", and every extra ticket is worth a flat TICKET_BONUS_RATE
+// rupees — the same rate for every employee, independent of their salary.
 export const TICKET_DAILY_TARGET = 90;
-export const TICKET_BONUS_WORKING_DAYS = 22;
+/** Flat payout per extra ticket (solved above the daily target), in rupees. */
+export const TICKET_BONUS_RATE = 20;
 // The ticket bonus started on this date, so extra tickets are only counted from
 // here. November therefore counts from 23 Nov onward (not the 1st); every later
 // month is fully after this date, so the whole month counts.
@@ -150,11 +150,10 @@ export function extraTicketsFromDaily(dailyCounts: number[], target: number = TI
   return dailyCounts.reduce((sum, c) => sum + Math.max(0, c - target), 0);
 }
 
-/** Ticket bonus: (basic ÷ (target × 22)) per extra ticket solved above the target. */
-export function ticketBonus(basicSalary: number, extraTickets: number, target: number = TICKET_DAILY_TARGET): number {
-  if (basicSalary <= 0 || extraTickets <= 0) return 0;
-  const monthlyTarget = Math.max(1, target) * TICKET_BONUS_WORKING_DAYS;
-  return Math.round((basicSalary / monthlyTarget) * extraTickets);
+/** Ticket bonus: a flat TICKET_BONUS_RATE (Rs. 20) per extra ticket solved above the target. */
+export function ticketBonus(extraTickets: number): number {
+  if (extraTickets <= 0) return 0;
+  return Math.round(extraTickets * TICKET_BONUS_RATE);
 }
 
 /** What a slip pays out: basic + allowances + bonuses − deductions. */
