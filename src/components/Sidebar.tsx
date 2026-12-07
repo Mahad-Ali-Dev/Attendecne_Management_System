@@ -47,9 +47,15 @@ function navItems(isAdmin: boolean, isSupport: boolean, isTeamLead: boolean, isH
       { href: "/admin/downloads", label: "Tracker", icon: Download },
     ];
   }
-  // HR only prepares salary slips for admin approval — nothing else.
+  // HR prepares salary slips for admin approval, and can look at employee data
+  // (employees, productivity, tickets) read-only to base them on.
   if (isHR) {
-    return [{ href: "/hr/salary", label: "Salary", icon: Wallet }];
+    return [
+      { href: "/hr/employees", label: "Employees", icon: Users },
+      { href: "/hr/productivity", label: "Productivity", icon: Activity },
+      { href: "/hr/salary", label: "Salary", icon: Wallet },
+      { href: "/hr/tickets", label: "Tickets", icon: Ticket },
+    ];
   }
   return [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -73,8 +79,8 @@ function navItems(isAdmin: boolean, isSupport: boolean, isTeamLead: boolean, isH
 }
 
 function isActive(pathname: string, href: string) {
-  // "/admin/employees" also covers its per-employee detail sub-route.
-  if (href === "/admin/employees") return pathname.startsWith("/admin/employees");
+  // "/admin/employees" (and HR's "/hr/employees") also cover their per-employee detail sub-route.
+  if (href === "/admin/employees" || href === "/hr/employees") return pathname.startsWith(href);
   return pathname === href;
 }
 

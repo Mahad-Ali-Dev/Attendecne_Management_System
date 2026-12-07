@@ -156,3 +156,14 @@ export function ticketBonus(basicSalary: number, extraTickets: number, target: n
   const monthlyTarget = Math.max(1, target) * TICKET_BONUS_WORKING_DAYS;
   return Math.round((basicSalary / monthlyTarget) * extraTickets);
 }
+
+/** What a slip pays out: basic + allowances + bonuses − deductions. */
+export function netPay(slip: {
+  basic_salary: number;
+  allowances: number;
+  performance_bonus?: number | null;
+  ticket_bonus?: number | null;
+  deductions: number;
+}): number {
+  return slip.basic_salary + slip.allowances + (slip.performance_bonus ?? 0) + (slip.ticket_bonus ?? 0) - slip.deductions;
+}

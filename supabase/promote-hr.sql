@@ -2,10 +2,11 @@
 -- Make an existing account an HR user.
 -- ---------------------------------------------------------------------------
 -- HR users prepare salary slips and submit them for admin approval (the /hr
--- section). There is no self-service HR sign-up: an admin first creates the
--- person as a normal employee through the admin "Add employee" screen, then you
--- promote that account to HR by running this against the Supabase database
--- (SQL editor in the Supabase dashboard, or psql).
+-- section), and can look up employees, productivity and tickets there read-only.
+-- There is no self-service HR sign-up: the person first registers like any
+-- employee (the /register page), then you promote that account to HR by running
+-- this against the Supabase database (SQL editor in the Supabase dashboard, or
+-- psql).
 --
 -- 1. Make sure schema.sql has been re-run so 'HR' is an allowed role and the
 --    salary_slips approval columns exist.
