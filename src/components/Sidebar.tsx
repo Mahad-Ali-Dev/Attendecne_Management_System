@@ -98,6 +98,7 @@ export function Sidebar({
   const isHR = profile.role === "HR";
   const items = navItems(isAdmin, profile.is_support, profile.role === "TEAM_LEAD", isHR);
   const homeHref = isAdmin ? "/admin" : isHR ? "/hr" : "/dashboard";
+  const roleLabel = isAdmin ? "Administrator" : isHR ? "HR" : profile.position || "Employee";
 
   // One shared poll for both bell instances below (desktop + mobile) — they
   // used to each run their own interval, silently doubling notification
@@ -119,11 +120,15 @@ export function Sidebar({
     markAllNotificationsRead();
   }
 
-  const body = (
+  // The same navigation is drawn twice: in the desktop sidebar and in the mobile
+  // drawer. The sidebar is narrow, so it gets the compact header (smaller logo,
+  // tighter padding) to keep the logo and the bell on one row; the roomier
+  // drawer keeps the large logo.
+  const renderBody = (compact: boolean) => (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-5 py-6">
+      <div className={`flex items-center justify-between py-6 ${compact ? "px-4" : "px-5"}`}>
         <Link href={homeHref} prefetch={false} onClick={() => setOpen(false)}>
-          <Logo size="lg" />
+          <Logo size={compact ? "md" : "lg"} />
         </Link>
         <NotificationBell
           notifications={notifications}
@@ -153,9 +158,11 @@ export function Sidebar({
         <div className="flex items-center gap-3">
           <Avatar name={profile.full_name} src={profile.avatar_url} size={38} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold text-navy">{profile.full_name}</div>
-            <div className="truncate text-xs text-slate-400">
-              {isAdmin ? "Administrator" : isHR ? "HR" : profile.position || "Employee"}
+            <div className="truncate text-sm font-semibold text-navy" title={profile.full_name}>
+              {profile.full_name}
+            </div>
+            <div className="truncate text-xs text-slate-400" title={roleLabel}>
+              {roleLabel}
             </div>
           </div>
         </div>
@@ -201,14 +208,14 @@ export function Sidebar({
             >
               <X className="h-5 w-5" />
             </button>
-            {body}
+            {renderBody(false)}
           </div>
         </div>
       )}
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-slate-200 bg-white md:block">
-        {body}
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-sidebar border-r border-slate-200 bg-white md:block">
+        {renderBody(true)}
       </aside>
     </>
   );
