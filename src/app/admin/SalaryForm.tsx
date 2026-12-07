@@ -27,6 +27,7 @@ import {
   Wallet,
   RefreshCw,
   Ticket,
+  AlertTriangle,
 } from "lucide-react";
 
 /**
@@ -158,6 +159,14 @@ export function SalaryForm({
 
   return (
     <form onSubmit={onSubmit}>
+      {mode === "hr" && existingSlip?.status === "APPROVED" && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            This slip is already approved. Submitting changes will send it back to the admin for approval.
+          </span>
+        </div>
+      )}
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Attendance this month</p>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

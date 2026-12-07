@@ -165,9 +165,6 @@ export function PayrollTable({
             const slip = slipThisMonthByUser.get(emp.id);
             const isOpen = expanded === emp.id;
             const isPending = slip?.status === "PENDING";
-            const isApproved = !!slip && !isPending;
-            // In HR mode an approved slip is locked — HR can't reopen it.
-            const canEdit = mode === "admin" || !isApproved;
             const badge = statusBadge(mode, slip);
             return (
               <Fragment key={emp.id}>
@@ -210,17 +207,13 @@ export function PayrollTable({
                           Approve
                         </button>
                       )}
-                      {canEdit ? (
-                        <button
-                          onClick={() => setExpanded(isOpen ? null : emp.id)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
-                        >
-                          {slip ? (mode === "admin" && isPending ? "Review" : "Edit") : "Add"}
-                          {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                        </button>
-                      ) : (
-                        <span className="px-2.5 py-1.5 text-xs font-medium text-slate-400">Locked</span>
-                      )}
+                      <button
+                        onClick={() => setExpanded(isOpen ? null : emp.id)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
+                      >
+                        {slip ? (mode === "admin" && isPending ? "Review" : "Edit") : "Add"}
+                        {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                      </button>
                       {mode === "admin" && slip && (
                         <button
                           onClick={() => setDeleteTarget({ employeeName: emp.full_name, slip })}
