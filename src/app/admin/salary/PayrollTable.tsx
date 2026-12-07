@@ -212,13 +212,18 @@ export function PayrollTable({
                           Approve
                         </button>
                       )}
-                      <button
-                        onClick={() => setExpanded(isOpen ? null : emp.id)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
-                      >
-                        {slip ? (mode === "admin" && isPending ? "Review" : "Edit") : "Add"}
-                        {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                      </button>
+                      {/* Once an admin has approved/saved a slip it's final — no Edit
+                          on the admin side (correct it by deleting and re-adding).
+                          HR can still edit, which sends it back for approval. */}
+                      {!(mode === "admin" && slip && !isPending) && (
+                        <button
+                          onClick={() => setExpanded(isOpen ? null : emp.id)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
+                        >
+                          {slip ? (mode === "admin" && isPending ? "Review" : "Edit") : "Add"}
+                          {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                        </button>
+                      )}
                       {mode === "admin" && slip && (
                         <button
                           onClick={() => setDeleteTarget({ employeeName: emp.full_name, slip })}
