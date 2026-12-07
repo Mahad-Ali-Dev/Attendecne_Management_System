@@ -49,10 +49,9 @@ export function SalarySlipEditor({
   const [deleting, startDeleteTransition] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // `slips` is ordered newest-first, so the first one that isn't the
-  // selected month is the most recent prior slip to carry forward from.
+  // Each month stands on its own — the form is seeded only from that month's own
+  // slip (if any), never carried forward from another month.
   const existingSlip = slips.find((s) => s.month.slice(0, 7) === month);
-  const previousSlip = slips.find((s) => s.month.slice(0, 7) !== month);
 
   function confirmDelete() {
     if (!deleteTarget) return;
@@ -104,7 +103,6 @@ export function SalarySlipEditor({
               tickets={tickets}
               ticketTarget={ticketTarget}
               existingSlip={existingSlip}
-              previousSlip={previousSlip}
             />
           </div>
         )}

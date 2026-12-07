@@ -47,7 +47,6 @@ export function SalaryForm({
   tickets = [],
   ticketTarget = 90,
   existingSlip,
-  previousSlip,
   mode = "admin",
   onSaved,
 }: {
@@ -63,7 +62,6 @@ export function SalaryForm({
   /** This employee's daily ticket target (tickets above it are "extra"). */
   ticketTarget?: number;
   existingSlip?: SalarySlip;
-  previousSlip?: SalarySlip;
   /**
    * "admin" (default): saving finalizes the slip (APPROVED) in one step.
    * "hr": saving submits it for admin approval (PENDING).
@@ -73,10 +71,11 @@ export function SalaryForm({
 }) {
   const router = useRouter();
   const todayKey = useMemo(() => pktNow().toISOString().slice(0, 10), []);
-  const seed = existingSlip ?? previousSlip;
-
-  const [basicSalary, setBasicSalary] = useState(seed ? String(seed.basic_salary) : "");
-  const [allowances, setAllowances] = useState(seed ? String(seed.allowances) : "");
+  // Each month stands on its own: basic and allowances come only from THIS
+  // month's own slip (never carried forward from another month), so every month
+  // is reviewed and entered fresh.
+  const [basicSalary, setBasicSalary] = useState(existingSlip ? String(existingSlip.basic_salary) : "");
+  const [allowances, setAllowances] = useState(existingSlip ? String(existingSlip.allowances) : "");
   // Deductions never carry forward — last month's shortfall has nothing to do with this one.
   const [deductions, setDeductions] = useState(existingSlip ? String(existingSlip.deductions) : "");
   // A performance bonus is a per-month discretionary amount, so it doesn't carry forward either.

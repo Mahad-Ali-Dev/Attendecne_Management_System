@@ -101,17 +101,6 @@ export function PayrollTable({
     return map;
   }, [slips, month]);
 
-  // `slips` is ordered newest-first, so the first non-this-month slip per
-  // user is the most recent prior one — used to carry forward basic/allowances.
-  const previousSlipByUser = useMemo(() => {
-    const map = new Map<string, SalarySlip>();
-    for (const s of slips) {
-      if (s.month.slice(0, 7) === month) continue;
-      if (!map.has(s.user_id)) map.set(s.user_id, s);
-    }
-    return map;
-  }, [slips, month]);
-
   const attendanceByUser = useMemo(() => {
     const map = new Map<string, Attendance[]>();
     for (const a of attendance) {
@@ -240,6 +229,7 @@ export function PayrollTable({
                   <tr>
                     <td colSpan={8} className="bg-slate-50 px-6 py-5">
                       <SalaryForm
+                        key={`${emp.id}-${month}`}
                         employeeId={emp.id}
                         month={month}
                         shiftStart={emp.shift_start}
@@ -250,7 +240,6 @@ export function PayrollTable({
                         tickets={ticketsByUser.get(emp.id) ?? []}
                         ticketTarget={emp.ticket_target ?? 90}
                         existingSlip={slip}
-                        previousSlip={previousSlipByUser.get(emp.id)}
                         mode={mode}
                         onSaved={() => setExpanded(null)}
                       />
