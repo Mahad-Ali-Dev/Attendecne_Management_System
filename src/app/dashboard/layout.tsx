@@ -11,6 +11,8 @@ export default async function DashboardLayout({
   const profile = await getCurrentProfile();
   // Admins don't check in/out — this personal-attendance area isn't for them.
   if (profile.role === "ADMIN") redirect("/admin");
+  // HR has its own salary-approval area, not the personal dashboard.
+  if (profile.role === "HR") redirect("/hr");
   const notifications = await getMyNotifications();
   return (
     <div className="min-h-screen md:pl-64">

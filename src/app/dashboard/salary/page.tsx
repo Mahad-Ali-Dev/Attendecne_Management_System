@@ -29,11 +29,14 @@ export default async function SalarySlipPage({
   const monthEnd = `${monthKey}-${String(daysInMonth).padStart(2, "0")}`;
 
   const [{ data: slipData }, { data: attData }, { data: leaveData }] = await Promise.all([
+    // Only an approved slip is final — a PENDING one is still awaiting admin
+    // approval, so the employee shouldn't see it yet.
     supabase
       .from("salary_slips")
       .select("*")
       .eq("user_id", profile.id)
       .eq("month", monthStart)
+      .eq("status", "APPROVED")
       .maybeSingle(),
     supabase
       .from("attendance")

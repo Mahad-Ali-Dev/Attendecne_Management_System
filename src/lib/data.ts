@@ -47,3 +47,14 @@ export const requireAdmin = cache(async (): Promise<Profile> => {
   if (profile.role !== "ADMIN") redirect("/dashboard");
   return profile;
 });
+
+/**
+ * Like getCurrentProfile but enforces the HR role. HR has its own /hr section
+ * (the admin area is admin-only) where it prepares salary slips for an admin to
+ * approve. Non-HR users are bounced back to their own dashboard.
+ */
+export const requireHR = cache(async (): Promise<Profile> => {
+  const profile = await getCurrentProfile();
+  if (profile.role !== "HR") redirect("/dashboard");
+  return profile;
+});

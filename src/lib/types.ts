@@ -1,4 +1,7 @@
-export type Role = "EMPLOYEE" | "ADMIN" | "TEAM_LEAD";
+export type Role = "EMPLOYEE" | "ADMIN" | "TEAM_LEAD" | "HR";
+
+/** A salary slip's approval state in the HR-submit / admin-approve workflow. */
+export type SalaryStatus = "PENDING" | "APPROVED";
 
 export type AttendanceStatus = "PRESENT" | "LATE" | "ABSENT";
 
@@ -65,6 +68,12 @@ export interface SalarySlip {
   ticket_bonus: number;
   deductions: number;
   note: string | null;
+  /** Approval state: PENDING (HR submitted, awaiting admin) or APPROVED (final/paid). */
+  status: SalaryStatus;
+  /** The HR user who submitted this slip for approval, or null when an admin created it directly. */
+  submitted_by: string | null;
+  /** When an admin approved the slip, or null while still pending. */
+  approved_at: string | null;
   created_at: string;
 }
 

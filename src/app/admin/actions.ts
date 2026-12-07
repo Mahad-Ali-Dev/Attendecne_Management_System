@@ -12,6 +12,11 @@ import { leaveDatesInRange } from "@/lib/leave";
  * ("YYYY-MM"). Upserts on (user_id, month) so re-saving the same month
  * corrects it rather than creating a duplicate. Used both from an
  * employee's own profile page and from the company-wide Salary page.
+ *
+ * An admin's save is one-step and final, so the slip is written APPROVED with
+ * the approval stamped now. If an admin edits a slip HR had submitted (PENDING),
+ * this both corrects and approves it — submitted_by is left untouched (omitted
+ * from the payload) so HR's attribution is preserved.
  */
 export async function upsertSalarySlip(
   employeeId: string,
@@ -41,6 +46,8 @@ export async function upsertSalarySlip(
       ticket_bonus: ticketBonus,
       deductions,
       note: note.trim() || null,
+      status: "APPROVED",
+      approved_at: new Date().toISOString(),
     },
     { onConflict: "user_id,month" }
   );
@@ -48,6 +55,35 @@ export async function upsertSalarySlip(
   if (error) return { error: error.message };
   revalidatePath(`/admin/employees/${employeeId}`);
   revalidatePath("/admin/salary");
+  revalidatePath("/hr/salary");
+  revalidatePath("/dashboard/salary");
+  return { ok: true };
+}
+
+/**
+ * Admin approves an HR-submitted salary slip as-is (without editing it),
+ * flipping it from PENDING to APPROVED and stamping the approval time. After
+ * this the slip is final and visible to the employee. Editing + saving a slip
+ * (upsertSalarySlip) approves it too; this is the quick "looks right, approve"
+ * path straight from the payroll table.
+ */
+export async function approveSalarySlip(slipId: string) {
+  await requireAdmin();
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("salary_slips")
+    .update({ status: "APPROVED", approved_at: new Date().toISOString() })
+    .eq("id", slipId)
+    .select("user_id")
+    .single();
+
+  if (error) return { error: error.message };
+
+  if (data) revalidatePath(`/admin/employees/${data.user_id}`);
+  revalidatePath("/admin/salary");
+  revalidatePath("/hr/salary");
+  revalidatePath("/dashboard/salary");
   return { ok: true };
 }
 

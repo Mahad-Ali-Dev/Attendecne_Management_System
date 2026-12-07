@@ -10,7 +10,7 @@ create table if not exists public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
   full_name    text        not null,
   email        text        not null,
-  role         text        not null default 'EMPLOYEE' check (role in ('EMPLOYEE', 'ADMIN', 'TEAM_LEAD')),
+  role         text        not null default 'EMPLOYEE' check (role in ('EMPLOYEE', 'ADMIN', 'TEAM_LEAD', 'HR')),
   cnic         text,
   phone        text,
   address      text,
@@ -76,7 +76,7 @@ alter table public.profiles add column if not exists ticket_target integer not n
 -- Team-lead role + team membership, added later. Widen the role check to allow
 -- 'TEAM_LEAD', then add the self-referencing link from a member to their lead.
 alter table public.profiles drop constraint if exists profiles_role_check;
-alter table public.profiles add constraint profiles_role_check check (role in ('EMPLOYEE', 'ADMIN', 'TEAM_LEAD'));
+alter table public.profiles add constraint profiles_role_check check (role in ('EMPLOYEE', 'ADMIN', 'TEAM_LEAD', 'HR'));
 alter table public.profiles add column if not exists team_lead_id uuid references public.profiles (id) on delete set null;
 create index if not exists profiles_team_lead_idx on public.profiles (team_lead_id);
 
@@ -111,6 +111,12 @@ create table if not exists public.salary_slips (
   ticket_bonus  numeric(12,2) not null default 0,
   deductions    numeric(12,2) not null default 0,
   note          text,
+  -- Two-step approval: HR submits a slip as PENDING; an admin approves it to
+  -- APPROVED (final/paid). An admin who saves a slip directly writes APPROVED
+  -- in one step, so the default keeps existing single-step behaviour.
+  status        text not null default 'APPROVED' check (status in ('PENDING', 'APPROVED')),
+  submitted_by  uuid references public.profiles (id) on delete set null,
+  approved_at   timestamptz,
   created_at    timestamptz not null default now(),
   unique (user_id, month)
 );
@@ -121,6 +127,13 @@ create index if not exists salary_slips_user_idx on public.salary_slips (user_id
 alter table public.salary_slips add column if not exists performance_bonus numeric(12,2) not null default 0;
 -- Support-ticket bonus (tickets above 90/day), added later; adds to net pay too.
 alter table public.salary_slips add column if not exists ticket_bonus numeric(12,2) not null default 0;
+-- Two-step salary approval (HR submits, admin approves), added later. Existing
+-- rows default to APPROVED so already-paid slips stay final.
+alter table public.salary_slips add column if not exists status text not null default 'APPROVED';
+alter table public.salary_slips drop constraint if exists salary_slips_status_check;
+alter table public.salary_slips add constraint salary_slips_status_check check (status in ('PENDING', 'APPROVED'));
+alter table public.salary_slips add column if not exists submitted_by uuid references public.profiles (id) on delete set null;
+alter table public.salary_slips add column if not exists approved_at timestamptz;
 
 -- ---------------------------------------------------------------------------
 -- 2c. LEAVE REQUESTS  (employee-submitted, admin-reviewed)

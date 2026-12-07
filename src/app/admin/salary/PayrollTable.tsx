@@ -5,11 +5,30 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { SalaryForm } from "../SalaryForm";
+import { approveSalarySlip } from "../actions";
 import { deleteSalarySlip } from "../employees/actions";
 import { Modal } from "@/components/Modal";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import type { Attendance, LeaveRequest, Profile, SalarySlip, TicketReport } from "@/lib/types";
-import { ChevronDown, ChevronUp, Loader2, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Loader2, Trash2 } from "lucide-react";
+
+/** Status pill shown per employee row, varying by who's looking (admin vs HR). */
+function statusBadge(mode: "admin" | "hr", slip: SalarySlip | undefined) {
+  const isPending = slip?.status === "PENDING";
+  if (!slip) {
+    return mode === "hr"
+      ? { cls: "bg-slate-100 text-slate-500", label: "Not submitted" }
+      : { cls: "bg-slate-100 text-slate-500", label: "Not created" };
+  }
+  if (isPending) {
+    return mode === "hr"
+      ? { cls: "bg-amber-50 text-amber-700", label: "Submitted" }
+      : { cls: "bg-amber-50 text-amber-700", label: "Awaiting approval" };
+  }
+  return mode === "hr"
+    ? { cls: "bg-emerald-50 text-emerald-700", label: "Approved" }
+    : { cls: "bg-emerald-50 text-emerald-700", label: "Paid" };
+}
 
 function netPay(s: {
   basic_salary: number;
@@ -28,6 +47,7 @@ export function PayrollTable({
   attendance,
   leaveRequests,
   tickets,
+  mode = "admin",
 }: {
   employees: Profile[];
   month: string;
@@ -35,12 +55,29 @@ export function PayrollTable({
   attendance: Attendance[];
   leaveRequests: LeaveRequest[];
   tickets: TicketReport[];
+  /**
+   * "admin" (default): saving a slip finalizes it, and pending HR submissions
+   * get an Approve button. "hr": saving submits for approval, approved slips are
+   * locked, and there's no delete.
+   */
+  mode?: "admin" | "hr";
 }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ employeeName: string; slip: SalarySlip } | null>(null);
   const [deleting, startDeleteTransition] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [approving, startApproveTransition] = useTransition();
+
+  function approve(slip: SalarySlip) {
+    setApprovingId(slip.id);
+    startApproveTransition(async () => {
+      const res = await approveSalarySlip(slip.id);
+      setApprovingId(null);
+      if (!res?.error) router.refresh();
+    });
+  }
 
   function confirmDelete() {
     if (!deleteTarget) return;
@@ -127,6 +164,11 @@ export function PayrollTable({
           {employees.map((emp) => {
             const slip = slipThisMonthByUser.get(emp.id);
             const isOpen = expanded === emp.id;
+            const isPending = slip?.status === "PENDING";
+            const isApproved = !!slip && !isPending;
+            // In HR mode an approved slip is locked — HR can't reopen it.
+            const canEdit = mode === "admin" || !isApproved;
+            const badge = statusBadge(mode, slip);
             return (
               <Fragment key={emp.id}>
                 <tr className="text-slate-600">
@@ -147,26 +189,39 @@ export function PayrollTable({
                   <td className="px-6 py-3">{slip ? formatCurrency(slip.deductions) : "—"}</td>
                   <td className="px-6 py-3 font-semibold text-navy">{slip ? formatCurrency(netPay(slip)) : "—"}</td>
                   <td className="px-6 py-3">
-                    {slip ? (
-                      <span className="badge bg-emerald-50 text-emerald-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" /> Paid
-                      </span>
-                    ) : (
-                      <span className="badge bg-amber-50 text-amber-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" /> Pending
-                      </span>
-                    )}
+                    <span className={`badge ${badge.cls}`}>
+                      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" /> {badge.label}
+                    </span>
                   </td>
                   <td className="px-6 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => setExpanded(isOpen ? null : emp.id)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
-                      >
-                        {slip ? "Edit" : "Add"}
-                        {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                      </button>
-                      {slip && (
+                      {/* Admin: one-click approve of a slip HR submitted. */}
+                      {mode === "admin" && isPending && slip && (
+                        <button
+                          onClick={() => approve(slip)}
+                          disabled={approving && approvingId === slip.id}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60"
+                        >
+                          {approving && approvingId === slip.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                          Approve
+                        </button>
+                      )}
+                      {canEdit ? (
+                        <button
+                          onClick={() => setExpanded(isOpen ? null : emp.id)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
+                        >
+                          {slip ? (mode === "admin" && isPending ? "Review" : "Edit") : "Add"}
+                          {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                        </button>
+                      ) : (
+                        <span className="px-2.5 py-1.5 text-xs font-medium text-slate-400">Locked</span>
+                      )}
+                      {mode === "admin" && slip && (
                         <button
                           onClick={() => setDeleteTarget({ employeeName: emp.full_name, slip })}
                           aria-label={`Delete ${emp.full_name}'s salary slip`}
@@ -193,6 +248,7 @@ export function PayrollTable({
                         ticketTarget={emp.ticket_target ?? 90}
                         existingSlip={slip}
                         previousSlip={previousSlipByUser.get(emp.id)}
+                        mode={mode}
                         onSaved={() => setExpanded(null)}
                       />
                     </td>

@@ -15,5 +15,5 @@ export default async function Home() {
     .eq("id", user.id)
     .single();
 
-  redirect(profile?.role === "ADMIN" ? "/admin" : "/dashboard");
+  redirect(profile?.role === "ADMIN" ? "/admin" : profile?.role === "HR" ? "/hr" : "/dashboard");
 }

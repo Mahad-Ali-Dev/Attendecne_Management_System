@@ -47,8 +47,13 @@ export default async function AdminSalaryPage({
   const tickets = (ticketData ?? []) as TicketReport[];
 
   const slipsThisMonth = slips.filter((s) => s.month.slice(0, 7) === monthKey);
-  const paidCount = slipsThisMonth.length;
-  const totalPayroll = slipsThisMonth.reduce(
+  // Only an approved slip counts as paid / final; a PENDING one is still an HR
+  // submission waiting for approval, so it's shown separately and left out of
+  // the paid-out total.
+  const approvedThisMonth = slipsThisMonth.filter((s) => s.status === "APPROVED");
+  const paidCount = approvedThisMonth.length;
+  const awaitingApproval = slipsThisMonth.filter((s) => s.status === "PENDING").length;
+  const totalPayroll = approvedThisMonth.reduce(
     (sum, s) => sum + s.basic_salary + s.allowances + (s.performance_bonus ?? 0) + (s.ticket_bonus ?? 0) - s.deductions,
     0
   );
@@ -98,9 +103,9 @@ export default async function AdminSalaryPage({
         />
         <StatCard
           icon={<Clock3 className="h-5 w-5" />}
-          label="Pending"
-          value={employees.length - paidCount}
-          accent="text-amber-600"
+          label="Awaiting approval"
+          value={awaitingApproval}
+          accent={awaitingApproval > 0 ? "text-amber-600" : "text-navy"}
         />
         <StatCard
           icon={<Wallet className="h-5 w-5" />}

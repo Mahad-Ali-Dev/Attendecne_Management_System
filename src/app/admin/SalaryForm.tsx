@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { upsertSalarySlip } from "./actions";
+import { submitSalarySlipForApproval } from "@/app/hr/actions";
 import { formatCurrency, pktNow } from "@/lib/format";
 import {
   summarizeMonth,
@@ -46,6 +47,7 @@ export function SalaryForm({
   ticketTarget = 90,
   existingSlip,
   previousSlip,
+  mode = "admin",
   onSaved,
 }: {
   employeeId: string;
@@ -61,6 +63,11 @@ export function SalaryForm({
   ticketTarget?: number;
   existingSlip?: SalarySlip;
   previousSlip?: SalarySlip;
+  /**
+   * "admin" (default): saving finalizes the slip (APPROVED) in one step.
+   * "hr": saving submits it for admin approval (PENDING).
+   */
+  mode?: "admin" | "hr";
   onSaved?: () => void;
 }) {
   const router = useRouter();
@@ -127,8 +134,9 @@ export function SalaryForm({
     e.preventDefault();
     setError(null);
     setSaved(false);
+    const save = mode === "hr" ? submitSalarySlipForApproval : upsertSalarySlip;
     startTransition(async () => {
-      const res = await upsertSalarySlip(
+      const res = await save(
         employeeId,
         month,
         basicSalaryNum,
@@ -322,7 +330,13 @@ export function SalaryForm({
           />
         </div>
         <button type="submit" disabled={pending} className="btn-primary">
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+          {pending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : mode === "hr" ? (
+            "Submit for approval"
+          ) : (
+            "Save"
+          )}
         </button>
       </div>
 
@@ -341,7 +355,11 @@ export function SalaryForm({
         <span className="text-lg font-bold text-emerald-700">{formatCurrency(netPay)}</span>
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
-      {saved && !error && <p className="mt-2 text-xs text-emerald-600">Saved.</p>}
+      {saved && !error && (
+        <p className="mt-2 text-xs text-emerald-600">
+          {mode === "hr" ? "Submitted for approval." : "Saved."}
+        </p>
+      )}
     </form>
   );
 }
