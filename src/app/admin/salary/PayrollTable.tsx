@@ -139,6 +139,11 @@ export function PayrollTable({
     return map;
   }, [tickets]);
 
+  // HR has its own read-only review at /hr/employees/<id>; the admin page of the
+  // same name is admin-only and would bounce HR straight back to this tab. HR's
+  // link carries the month so the review opens on the month being calculated.
+  const profileHref = (id: string) => (mode === "hr" ? `/hr/employees/${id}?month=${month}` : `/admin/employees/${id}`);
+
   if (employees.length === 0) {
     return (
       <div className="card px-6 py-12 text-center text-sm text-slate-400">No employees registered yet.</div>
@@ -170,7 +175,7 @@ export function PayrollTable({
               <Fragment key={emp.id}>
                 <tr className="text-slate-600">
                   <td className="px-6 py-3">
-                    <Link href={`/admin/employees/${emp.id}`} className="flex items-center gap-3 hover:underline">
+                    <Link href={profileHref(emp.id)} className="flex items-center gap-3 hover:underline">
                       <Avatar name={emp.full_name} src={emp.avatar_url} size={32} />
                       <div>
                         <div className="font-medium text-navy">{emp.full_name}</div>
