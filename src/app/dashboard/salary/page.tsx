@@ -2,8 +2,8 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { SalarySlipView } from "./SalarySlipView";
-import { formatMonthLabel, isWorkingDay, monthKeyOf, pktNow, shiftMonthKey } from "@/lib/format";
-import { leaveDatesSet, isHalfShift } from "@/lib/payroll";
+import { formatMonthLabel, monthKeyOf, pktNow, shiftMonthKey } from "@/lib/format";
+import { leaveDatesSet, summarizeMonth } from "@/lib/payroll";
 import type { Attendance, LeaveRequest, SalarySlip } from "@/lib/types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -48,38 +48,25 @@ export default async function SalarySlipPage({
   ]);
 
   const slip = (slipData as SalarySlip | null) ?? null;
-  const byDate = new Map(((attData ?? []) as Attendance[]).map((a) => [a.work_date, a]));
   const leaveDates = leaveDatesSet((leaveData ?? []) as LeaveRequest[]);
 
-  let workingDays = 0;
-  let present = 0;
-  let halfShifts = 0;
-  let extra = 0;
-  let absent = 0;
-  let onLeave = 0;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dateObj = new Date(Date.UTC(year, month - 1, d));
-    const dateStr = `${monthKey}-${String(d).padStart(2, "0")}`;
-    if (dateStr > todayKey) continue; // don't count days that haven't happened yet
-    const rec = byDate.get(dateStr);
-    if (!isWorkingDay(dateObj, profile.off_days)) {
-      // A rest day the employee worked anyway counts as an extra day.
-      if (rec?.check_in) extra++;
-      continue;
-    }
-    workingDays++;
-    if (leaveDates.has(dateStr)) {
-      onLeave++;
-      continue;
-    }
-    // A late check-in is still a day present, so it isn't singled out here.
-    if (!rec?.check_in) absent++;
-    else {
-      present++;
-      // Checked in and out but under 6h → a half shift, paid at half a day.
-      if (isHalfShift(rec.check_in, rec.check_out)) halfShifts++;
-    }
-  }
+  // Classify the month through the shared summariser, so the slip's attendance
+  // figures match the Reports tab and the admin/HR salary editor exactly.
+  const summary = summarizeMonth(
+    (attData ?? []) as Attendance[],
+    monthKey,
+    profile.shift_start,
+    profile.shift_end,
+    todayKey,
+    leaveDates,
+    profile.off_days ?? [0, 6]
+  );
+  const workingDays = summary.workingDays;
+  const present = summary.presentDays;
+  const halfShifts = summary.halfDays;
+  const extra = summary.extraDays;
+  const absent = summary.absentDays;
+  const onLeave = summary.leaveDays;
 
   const monthLabel = formatMonthLabel(monthKey);
   const prevMonthKey = shiftMonthKey(monthKey, -1);

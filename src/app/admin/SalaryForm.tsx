@@ -127,11 +127,15 @@ export function SalaryForm({
     (Number(performanceBonus) || 0) +
     (Number(ticketBonusField) || 0) -
     (Number(deductions) || 0);
-  // Paid days (present + approved leave) as a share of the month's working days.
-  const paidDays = summary.presentDays + summary.leaveDays;
-  const workedRatio = summary.workingDays > 0 ? Math.min(100, (paidDays / summary.workingDays) * 100) : 100;
-  // The same "Paid working days" the Reports tab shows (present + extra + leave).
-  const paidWorkingDays = summary.presentDays + summary.leaveDays + summary.extraDays;
+  // The same "Paid working days" the Reports tab shows: present + extra + leave,
+  // less half a day for each half shift.
+  const paidWorkingDays =
+    summary.presentDays + summary.leaveDays + summary.extraDays - summary.halfDays * 0.5;
+  // Paid days so far as a share of the month's working days (for the progress bar).
+  const workedRatio =
+    summary.workingDays > 0
+      ? Math.min(100, ((paidWorkingDays - summary.extraDays) / summary.workingDays) * 100)
+      : 100;
   // Full basic for the month, less a day's pay (basic ÷ 30) per absent day, plus
   // a day's pay per extra rest-day worked.
   const suggestedNet = Math.round(basicSalaryNum - suggestedDeduction + suggestedBonus);

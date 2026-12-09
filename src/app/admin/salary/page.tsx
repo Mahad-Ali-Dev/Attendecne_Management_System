@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetchAll";
 import { StatCard } from "@/components/StatCard";
 import { PayrollTable } from "./PayrollTable";
 import { formatCurrency, formatMonthLabel, isActiveInMonth, monthKeyOf, pktNow, shiftMonthKey } from "@/lib/format";
@@ -21,30 +22,51 @@ export default async function AdminSalaryPage({
   const requested = searchParams.month && /^\d{4}-\d{2}$/.test(searchParams.month) ? searchParams.month : currentMonthKey;
   const monthKey = requested > currentMonthKey ? currentMonthKey : requested; // no browsing into the future
 
-  const salaryLookback = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
+  const [year, month] = monthKey.split("-").map(Number);
+  const monthStart = `${monthKey}-01`;
+  const monthEnd = `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
 
-  const [{ data: profilesData }, { data: slipsData }, { data: attData }, { data: leaveData }, { data: ticketData }] =
-    await Promise.all([
-      supabase.from("profiles").select("*").neq("role", "ADMIN").order("full_name"),
-      // Every slip, every employee — the table figures out per-employee "this
-      // month" vs. "most recent prior" (for carry-forward) on the client.
-      supabase.from("salary_slips").select("*").order("month", { ascending: false }),
-      supabase.from("attendance").select("*").gte("work_date", salaryLookback),
-      supabase.from("leave_requests").select("*").eq("status", "APPROVED"),
-      // Tickets over the same window, so the editor can work out the ticket bonus
-      // for whichever month is open.
-      supabase.from("ticket_reports").select("*").gte("work_date", salaryLookback),
-    ]);
+  // Every query pages through its results: Supabase returns at most 1000 rows per
+  // request, and a month of attendance (or the full slip history) across the whole
+  // team would otherwise be silently truncated — undercounting present days and
+  // making this page's figures disagree with the employee's own report.
+  // The editor only summarises the viewed month, so attendance and tickets are
+  // scoped to it rather than loading a wide window the table never reads.
+  const [profiles, slips, attendance, leaveRequests, tickets] = await Promise.all([
+    fetchAll<Profile>((from, to) =>
+      supabase.from("profiles").select("*").neq("role", "ADMIN").order("full_name").order("id").range(from, to),
+    ),
+    // Every slip, every employee — the table picks out each person's slip for the
+    // viewed month on the client.
+    fetchAll<SalarySlip>((from, to) =>
+      supabase.from("salary_slips").select("*").order("month", { ascending: false }).order("id").range(from, to),
+    ),
+    fetchAll<Attendance>((from, to) =>
+      supabase
+        .from("attendance")
+        .select("*")
+        .gte("work_date", monthStart)
+        .lte("work_date", monthEnd)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll<LeaveRequest>((from, to) =>
+      supabase.from("leave_requests").select("*").eq("status", "APPROVED").order("id").range(from, to),
+    ),
+    fetchAll<TicketReport>((from, to) =>
+      supabase
+        .from("ticket_reports")
+        .select("*")
+        .gte("work_date", monthStart)
+        .lte("work_date", monthEnd)
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
 
   // Someone disabled before this month began is no longer on payroll for it;
   // the month they left (and every earlier one) still lists them.
-  const employees = ((profilesData ?? []) as Profile[]).filter((e) =>
-    isActiveInMonth(e.disabled_at, monthKey)
-  );
-  const slips = (slipsData ?? []) as SalarySlip[];
-  const attendance = (attData ?? []) as Attendance[];
-  const leaveRequests = (leaveData ?? []) as LeaveRequest[];
-  const tickets = (ticketData ?? []) as TicketReport[];
+  const employees = profiles.filter((e) => isActiveInMonth(e.disabled_at, monthKey));
 
   const slipsThisMonth = slips.filter((s) => s.month.slice(0, 7) === monthKey);
   // Only an approved slip counts as paid / final; a PENDING one is still an HR

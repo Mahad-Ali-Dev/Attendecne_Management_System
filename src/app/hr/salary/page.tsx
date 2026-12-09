@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireHR } from "@/lib/data";
 import { createAdminClient } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/fetchAll";
 import { StatCard } from "@/components/StatCard";
 import { PayrollTable } from "@/app/admin/salary/PayrollTable";
 import { formatMonthLabel, isActiveInMonth, monthKeyOf, pktNow, shiftMonthKey } from "@/lib/format";
@@ -30,22 +31,53 @@ export default async function HRSalaryPage({
   const requested = searchParams.month && /^\d{4}-\d{2}$/.test(searchParams.month) ? searchParams.month : currentMonthKey;
   const monthKey = requested > currentMonthKey ? currentMonthKey : requested; // no browsing into the future
 
-  const salaryLookback = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
+  const [year, month] = monthKey.split("-").map(Number);
+  const monthStart = `${monthKey}-01`;
+  const monthEnd = `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
 
-  const [{ data: profilesData }, { data: slipsData }, { data: attData }, { data: leaveData }, { data: ticketData }] =
-    await Promise.all([
-      supabase.from("profiles").select("*").neq("role", "ADMIN").neq("role", "HR").order("full_name"),
-      supabase.from("salary_slips").select("*").order("month", { ascending: false }),
-      supabase.from("attendance").select("*").gte("work_date", salaryLookback),
-      supabase.from("leave_requests").select("*").eq("status", "APPROVED"),
-      supabase.from("ticket_reports").select("*").gte("work_date", salaryLookback),
-    ]);
+  // Page every query: Supabase caps a response at 1000 rows, so a month of
+  // attendance across the whole team would be silently truncated — which made
+  // this page's present/absent counts disagree with the employee's own report.
+  // The editor only summarises the viewed month, so attendance and tickets are
+  // scoped to it.
+  const [profiles, slips, attendance, leaveRequests, tickets] = await Promise.all([
+    fetchAll<Profile>((from, to) =>
+      supabase
+        .from("profiles")
+        .select("*")
+        .neq("role", "ADMIN")
+        .neq("role", "HR")
+        .order("full_name")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll<SalarySlip>((from, to) =>
+      supabase.from("salary_slips").select("*").order("month", { ascending: false }).order("id").range(from, to),
+    ),
+    fetchAll<Attendance>((from, to) =>
+      supabase
+        .from("attendance")
+        .select("*")
+        .gte("work_date", monthStart)
+        .lte("work_date", monthEnd)
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll<LeaveRequest>((from, to) =>
+      supabase.from("leave_requests").select("*").eq("status", "APPROVED").order("id").range(from, to),
+    ),
+    fetchAll<TicketReport>((from, to) =>
+      supabase
+        .from("ticket_reports")
+        .select("*")
+        .gte("work_date", monthStart)
+        .lte("work_date", monthEnd)
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
 
-  const employees = ((profilesData ?? []) as Profile[]).filter((e) => isActiveInMonth(e.disabled_at, monthKey));
-  const slips = (slipsData ?? []) as SalarySlip[];
-  const attendance = (attData ?? []) as Attendance[];
-  const leaveRequests = (leaveData ?? []) as LeaveRequest[];
-  const tickets = (ticketData ?? []) as TicketReport[];
+  const employees = profiles.filter((e) => isActiveInMonth(e.disabled_at, monthKey));
 
   const slipsThisMonth = slips.filter((s) => s.month.slice(0, 7) === monthKey);
   const approvedCount = slipsThisMonth.filter((s) => s.status === "APPROVED").length;

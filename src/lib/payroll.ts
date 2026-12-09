@@ -1,4 +1,5 @@
-import { hoursDecimal, isWorkingDay, shiftLengthHours } from "./format";
+import { hoursDecimal, shiftLengthHours } from "./format";
+import { buildMonthDayHours, type DayHours } from "./hours";
 import type { Attendance, LeaveRequest } from "./types";
 
 export interface MonthAttendanceSummary {
@@ -61,16 +62,18 @@ export function leaveDatesSet(leaveRequests: LeaveRequest[]): Set<string> {
 }
 
 /**
- * Working days, expected vs. actual hours, and the shortfall for one
- * employee in one month. Days after `todayKey` don't count — an
- * in-progress month shouldn't be penalized for days that haven't happened.
- * Days covered by an approved leave request are excused entirely: they
- * don't add to expected hours, so they can never create a shortfall.
+ * One employee's month, classified day-by-day through the SAME
+ * `buildMonthDayHours` the Reports tab and the employee detail page use — so
+ * the salary editor's attendance figures always agree with the employee's own
+ * report, down to every count. In particular, like the report:
+ *  - `workingDays` is the whole month's working days (the monthly target), not
+ *    just the days elapsed so far.
+ *  - `absentDays` excludes today — someone may simply not have checked in yet —
+ *    and counts only past working days genuinely missed.
+ *  - approved leave (including leave still to come this month) is excused.
  *
- * A rest day (the employee's weekly off day) never adds to `workingDays` —
- * expected hours stay anchored to the normal roster — but if they worked it
- * anyway, those hours ARE credited to `actualHours`, as bonus hours that can
- * only reduce a shortfall, never inflate the target.
+ * A rest day (the employee's weekly off day) never adds to `workingDays`, but if
+ * they worked it anyway it counts as an extra day and its hours are credited.
  */
 export function summarizeMonth(
   attendance: Attendance[],
@@ -81,47 +84,22 @@ export function summarizeMonth(
   leaveDates: Set<string> = new Set(),
   offDays: number[] = [0, 6]
 ): MonthAttendanceSummary {
-  const [year, month] = monthKey.split("-").map(Number);
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const shiftHours = shiftLengthHours(shiftStart, shiftEnd);
-  const byDate = new Map(attendance.map((a) => [a.work_date, a]));
+  const days = buildMonthDayHours(attendance, monthKey, shiftHours, todayKey, leaveDates, offDays);
 
-  let workingDays = 0;
-  let leaveDays = 0;
-  let presentDays = 0;
-  let halfDays = 0;
-  let absentDays = 0;
-  let extraDays = 0;
-  let actualHours = 0;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dateObj = new Date(Date.UTC(year, month - 1, d));
-    const dateStr = `${monthKey}-${String(d).padStart(2, "0")}`;
-    if (dateStr > todayKey) continue;
-
-    const rec = byDate.get(dateStr);
-    if (isWorkingDay(dateObj, offDays)) {
-      workingDays++;
-      if (leaveDates.has(dateStr)) {
-        leaveDays++;
-        continue;
-      }
-      // Checked in → present and credited; otherwise a missed working day.
-      if (rec?.check_in) {
-        presentDays++;
-        actualHours += hoursDecimal(rec.check_in, rec.check_out);
-        // Checked in AND out but under HALF_SHIFT_HOURS → a half shift, paid at
-        // half a day (so it costs half a day's deduction below).
-        if (isHalfShift(rec.check_in, rec.check_out)) halfDays++;
-      } else {
-        absentDays++;
-      }
-    } else if (rec?.check_in) {
-      // Worked a rest day: counts as an extra day (and bonus hours), without
-      // counting toward working days so the normal roster is unchanged.
-      extraDays++;
-      actualHours += hoursDecimal(rec.check_in, rec.check_out);
-    }
-  }
+  const attended = (d: DayHours) => d.status === "MET" || d.status === "PARTIAL";
+  const workingDays = days.filter((d) => !d.isRestDay).length;
+  const leaveDays = days.filter((d) => !d.isRestDay && leaveDates.has(d.date)).length;
+  const presentDays = days.filter((d) => !d.isRestDay && attended(d)).length;
+  // A present working day worked under 6h (both punches, so not in progress) is
+  // a half shift — paid at half a day.
+  const halfDays = days.filter(
+    (d) => !d.isRestDay && attended(d) && !d.inProgress && d.hours > 0 && d.hours < HALF_SHIFT_HOURS
+  ).length;
+  // Today doesn't count as absent: they may simply not have arrived yet.
+  const absentDays = days.filter((d) => d.status === "ABSENT" && d.date !== todayKey).length;
+  const extraDays = days.filter((d) => d.isRestDay && attended(d)).length;
+  const actualHours = days.reduce((sum, d) => sum + d.hours, 0);
 
   const expectedHours = (workingDays - leaveDays) * shiftHours;
   const hoursShort = Math.max(0, expectedHours - actualHours);
