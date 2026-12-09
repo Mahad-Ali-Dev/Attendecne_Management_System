@@ -24,3 +24,16 @@ export function StatusBadge({
     </span>
   );
 }
+
+/**
+ * Marks a day the employee worked under HALF_SHIFT_HOURS — shown next to the
+ * normal status badge. A half shift is paid at half a day (see payroll).
+ */
+export function HalfShiftBadge() {
+  return (
+    <span className="badge bg-amber-50 text-amber-700" title="Worked under 6 hours — paid as half a day">
+      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
+      Half shift
+    </span>
+  );
+}

@@ -8,6 +8,12 @@ export interface MonthAttendanceSummary {
   leaveDays: number;
   /** Working days the employee attended (checked in). */
   presentDays: number;
+  /**
+   * Of the present days, how many were "half shifts" — checked in AND out but
+   * worked under HALF_SHIFT_HOURS. A subset of presentDays; each one is paid at
+   * half a day (see autoDeduction), so it also costs half a day's deduction.
+   */
+  halfDays: number;
   /** Working days missed (not attended, not on leave) — these drive the deduction. */
   absentDays: number;
   /** Rest days the employee worked anyway — these drive the bonus. */
@@ -17,6 +23,23 @@ export interface MonthAttendanceSummary {
   hoursShort: number;
   /** Hours worked beyond expectedHours — the mirror of hoursShort, never both positive at once. */
   hoursExtra: number;
+}
+
+/**
+ * A day worked under this many hours is a "half shift": the employee checked
+ * in and out, but was present for less than half a normal day, so that day is
+ * paid at half.
+ */
+export const HALF_SHIFT_HOURS = 6;
+
+/**
+ * Whether a day's check-in/out span less than HALF_SHIFT_HOURS — i.e. a half
+ * shift. Needs BOTH punches: a day with no check-out yet (hours = 0) is still
+ * in progress, not a half shift, so it isn't penalised here.
+ */
+export function isHalfShift(checkIn: string | null, checkOut: string | null): boolean {
+  const hours = hoursDecimal(checkIn, checkOut);
+  return hours > 0 && hours < HALF_SHIFT_HOURS;
 }
 
 /** Expands approved leave requests into a set of "YYYY-MM-DD" dates they cover. */
@@ -66,6 +89,7 @@ export function summarizeMonth(
   let workingDays = 0;
   let leaveDays = 0;
   let presentDays = 0;
+  let halfDays = 0;
   let absentDays = 0;
   let extraDays = 0;
   let actualHours = 0;
@@ -85,6 +109,9 @@ export function summarizeMonth(
       if (rec?.check_in) {
         presentDays++;
         actualHours += hoursDecimal(rec.check_in, rec.check_out);
+        // Checked in AND out but under HALF_SHIFT_HOURS → a half shift, paid at
+        // half a day (so it costs half a day's deduction below).
+        if (isHalfShift(rec.check_in, rec.check_out)) halfDays++;
       } else {
         absentDays++;
       }
@@ -99,7 +126,7 @@ export function summarizeMonth(
   const expectedHours = (workingDays - leaveDays) * shiftHours;
   const hoursShort = Math.max(0, expectedHours - actualHours);
   const hoursExtra = Math.max(0, actualHours - expectedHours);
-  return { workingDays, leaveDays, presentDays, absentDays, extraDays, expectedHours, actualHours, hoursShort, hoursExtra };
+  return { workingDays, leaveDays, presentDays, halfDays, absentDays, extraDays, expectedHours, actualHours, hoursShort, hoursExtra };
 }
 
 /**
@@ -116,12 +143,14 @@ export function dailyRate(basicSalary: number): number {
 }
 
 /**
- * Deducts a day's pay (basic / 30) for each working day the employee missed.
- * Approved leave is paid and never counted as absent.
+ * Deducts a day's pay (basic / 30) for each working day the employee missed,
+ * plus HALF a day's pay for each half shift (a day worked under
+ * HALF_SHIFT_HOURS, paid at half). Approved leave is paid and never counted.
  */
-export function autoDeduction(basicSalary: number, absentDays: number): number {
-  if (absentDays <= 0) return 0;
-  return Math.round(absentDays * dailyRate(basicSalary));
+export function autoDeduction(basicSalary: number, absentDays: number, halfDays = 0): number {
+  const daysLost = Math.max(0, absentDays) + Math.max(0, halfDays) * 0.5;
+  if (daysLost <= 0) return 0;
+  return Math.round(daysLost * dailyRate(basicSalary));
 }
 
 /**

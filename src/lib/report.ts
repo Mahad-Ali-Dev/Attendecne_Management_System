@@ -1,5 +1,6 @@
 import { formatHours, shiftLengthHours } from "@/lib/format";
 import { buildMonthDayHours, type DayHours } from "@/lib/hours";
+import { HALF_SHIFT_HOURS } from "@/lib/payroll";
 import { requiredProductiveHours } from "@/lib/productivity";
 import type { Attendance, Profile, ProductivitySession } from "@/lib/types";
 
@@ -13,6 +14,8 @@ export interface ReportRow {
   workingDays: number;
   /** Required days they checked in on — a day counts once they check in, whatever the hours. */
   presentDays: number;
+  /** Of the present days, those worked under 6h — each counts as half a paid day. */
+  halfDays: number;
   absentDays: number;
   /** Approved leave days that fall on working days. */
   leaveDays: number;
@@ -37,6 +40,15 @@ export function percentOf(done: number, required: number): number | null {
 }
 
 const pct = (n: number | null) => (n === null ? "—" : `${n}%`);
+
+// Day counts can be fractional once half shifts are netted out (e.g. 21.5);
+// show one decimal only when there is one, so whole numbers stay clean.
+const fmtDays = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** Paid days for a row: days worked (present + extra) + paid leave, less half a day per half shift. */
+function paidWorkingDays(r: ReportRow): number {
+  return r.presentDays + r.extraDays + r.leaveDays - r.halfDays * 0.5;
+}
 
 // Hours are shown to the minute, so round to the minute once up front — the
 // percentages then agree with the figures printed beside them.
@@ -66,17 +78,20 @@ export const REPORT_COLUMNS: ReportColumn[] = [
   // by-the-day payroll needs — days actually worked, and days actually paid.
   { key: "requiredDays", label: "Required days", strong: true, value: (r) => String(r.workingDays) },
   { key: "presentDays", label: "Present days", value: (r) => String(r.presentDays) },
+  // Of the present days, those worked under 6h — each is paid at half a day, so
+  // it nets out of Paid working days below.
+  { key: "halfDays", label: "Half shifts", value: (r) => String(r.halfDays) },
   { key: "absentDays", label: "Absent days", value: (r) => String(r.absentDays) },
   { key: "leaves", label: "Leaves", value: (r) => String(r.leaveDays) },
   { key: "extraDays", label: "Extra days", value: (r) => String(r.extraDays) },
   { key: "daysWorked", label: "Total days worked", strong: true, value: (r) => String(r.presentDays + r.extraDays) },
   // Every day the employee is paid for: days worked (present + extra) plus
-  // approved paid leave.
+  // approved paid leave, less half a day for each half shift.
   {
     key: "paidWorkingDays",
     label: "Paid working days",
     strong: true,
-    value: (r) => String(r.presentDays + r.extraDays + r.leaveDays),
+    value: (r) => fmtDays(paidWorkingDays(r)),
   },
   // Tickets a support agent logged this month. "—" for everyone else, so the
   // column reads clean on a roster that's mostly non-support staff.
@@ -142,6 +157,11 @@ export function buildReportRow(
     position: employee.position,
     workingDays,
     presentDays: days.filter((d) => !d.isRestDay && attended(d)).length,
+    // A present working day worked under 6h (both punches, so not in progress)
+    // is a half shift — paid at half a day.
+    halfDays: days.filter(
+      (d) => !d.isRestDay && attended(d) && !d.inProgress && d.hours > 0 && d.hours < HALF_SHIFT_HOURS,
+    ).length,
     // Today doesn't count: they may simply not have arrived yet.
     absentDays: days.filter((d) => d.status === "ABSENT" && d.date !== todayKey).length,
     leaveDays,

@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { upsertAttendance, deleteAttendance } from "../actions";
 import { Modal } from "@/components/Modal";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge, HalfShiftBadge } from "@/components/StatusBadge";
+import { isHalfShift } from "@/lib/payroll";
 import { formatDate, formatTime, hoursBetween, isoToPktTimeInput, todayISO } from "@/lib/format";
 import type { AttendanceHistoryEntry } from "@/lib/hours";
 import type { Attendance } from "@/lib/types";
@@ -140,7 +141,10 @@ export function AttendanceEditor({
                     {entry.isOnLeave ? "—" : hoursBetween(r?.check_in ?? null, r?.check_out ?? null)}
                   </td>
                   <td className="px-6 py-3">
-                    <StatusBadge status={status} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={status} />
+                      {!entry.isOnLeave && r && isHalfShift(r.check_in, r.check_out) && <HalfShiftBadge />}
+                    </div>
                   </td>
                   <td className="px-6 py-3">
                     <div className="flex items-center justify-end gap-1">

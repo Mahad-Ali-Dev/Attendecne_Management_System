@@ -7,7 +7,7 @@ import { REPORT_COLUMNS, type ReportRow } from "@/lib/report";
 const REPORT_GROUPS: { title: string; keys: string[] }[] = [
   {
     title: "Days",
-    keys: ["requiredDays", "presentDays", "absentDays", "leaves", "extraDays", "daysWorked", "paidWorkingDays"],
+    keys: ["requiredDays", "presentDays", "halfDays", "absentDays", "leaves", "extraDays", "daysWorked", "paidWorkingDays"],
   },
   { title: "Hours", keys: ["requiredHours", "completedHours", "attendancePct"] },
   {

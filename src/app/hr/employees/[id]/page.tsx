@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireHR } from "@/lib/data";
 import { createAdminClient } from "@/lib/supabase/server";
 import { Avatar } from "@/components/Avatar";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge, HalfShiftBadge } from "@/components/StatusBadge";
 import { MonthlyHoursChart } from "@/components/MonthlyHoursChart";
 import { MonthlyReportCard } from "@/components/MonthlyReportCard";
 import { ProductivityChart, type ChartRow } from "@/components/ProductivityChart";
@@ -12,7 +12,7 @@ import { EmployeeTickets } from "@/app/admin/employees/[id]/EmployeeTickets";
 import { fetchAll } from "@/lib/fetchAll";
 import { buildAttendanceHistory, buildMonthDayHours } from "@/lib/hours";
 import { LEAVE_STATUS_STYLE, titleCase } from "@/lib/leave";
-import { leaveDatesSet, netPay } from "@/lib/payroll";
+import { leaveDatesSet, netPay, isHalfShift } from "@/lib/payroll";
 import { buildReportRow } from "@/lib/report";
 import { productivityPercent } from "@/lib/productivity";
 import {
@@ -391,7 +391,10 @@ export default async function HREmployeePreview({
                           {entry.isOnLeave ? "—" : hoursBetween(r?.check_in ?? null, r?.check_out ?? null)}
                         </td>
                         <td className="px-6 py-3">
-                          <StatusBadge status={status} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge status={status} />
+                            {!entry.isOnLeave && r && isHalfShift(r.check_in, r.check_out) && <HalfShiftBadge />}
+                          </div>
                         </td>
                       </tr>
                     );

@@ -5,11 +5,11 @@ import { AttendanceWidget } from "./AttendanceWidget";
 import { DashboardTicketLog } from "./DashboardTicketLog";
 import { EditProfileButton } from "./EditProfileButton";
 import { ChangePasswordButton } from "./ChangePasswordButton";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge, HalfShiftBadge } from "@/components/StatusBadge";
 import { Avatar } from "@/components/Avatar";
 import { formatDate, formatMonthLabel, formatTime, formatTimeOfDay, hoursBetween, shiftMonthKey } from "@/lib/format";
 import { buildAttendanceHistory } from "@/lib/hours";
-import { leaveDatesSet } from "@/lib/payroll";
+import { leaveDatesSet, isHalfShift } from "@/lib/payroll";
 import type { Attendance, LeaveRequest } from "@/lib/types";
 import {
   IdCard,
@@ -218,7 +218,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                       {entry.isOnLeave ? "—" : hoursBetween(r?.check_in ?? null, r?.check_out ?? null)}
                     </td>
                     <td className="px-6 py-3">
-                      <StatusBadge status={status} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={status} />
+                        {!entry.isOnLeave && r && isHalfShift(r.check_in, r.check_out) && <HalfShiftBadge />}
+                      </div>
                     </td>
                   </tr>
                 );

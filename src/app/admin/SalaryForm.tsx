@@ -15,6 +15,7 @@ import {
   extraTicketsFromDaily,
   TICKET_BONUS_RATE,
   TICKET_BONUS_START_DATE,
+  HALF_SHIFT_HOURS,
 } from "@/lib/payroll";
 import type { Attendance, LeaveRequest, SalarySlip, TicketReport } from "@/lib/types";
 import {
@@ -28,6 +29,7 @@ import {
   RefreshCw,
   Ticket,
   AlertTriangle,
+  Hourglass,
 } from "lucide-react";
 
 /**
@@ -98,11 +100,14 @@ export function SalaryForm({
   );
 
   const basicSalaryNum = Number(basicSalary) || 0;
-  const suggestedDeduction = autoDeduction(basicSalaryNum, summary.absentDays);
+  // A half shift (worked under 6h) is paid at half, so it costs half a day's
+  // deduction on top of any full absent days.
+  const suggestedDeduction = autoDeduction(basicSalaryNum, summary.absentDays, summary.halfDays);
   const suggestedBonus = autoBonus(basicSalaryNum, summary.extraDays);
   const perDay = dailyRate(basicSalaryNum);
+  const halfDayRate = perDay / 2;
   // Ticket bonus: tickets above the employee's daily target this month, paid at
-  // basic ÷ (target × 22) each.
+  // a flat Rs. 20 each (TICKET_BONUS_RATE), the same for every employee.
   const extraTickets = useMemo(
     () =>
       extraTicketsFromDaily(
@@ -169,9 +174,15 @@ export function SalaryForm({
       )}
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Attendance this month</p>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
           <MiniStat icon={<CalendarCheck className="h-4 w-4" />} label="Working days" value={summary.workingDays} />
           <MiniStat icon={<UserCheck className="h-4 w-4" />} label="Present" value={summary.presentDays} />
+          <MiniStat
+            icon={<Hourglass className="h-4 w-4" />}
+            label="Half shifts"
+            value={summary.halfDays}
+            accent={summary.halfDays > 0 ? "text-amber-600" : "text-navy"}
+          />
           <MiniStat
             icon={<CalendarOff className="h-4 w-4" />}
             label="On leave"
@@ -208,10 +219,11 @@ export function SalaryForm({
           <div className="mt-3 rounded-lg border border-brand-100 bg-brand-50/70 px-3 py-2.5 text-xs text-brand-700">
             Day rate <span className="font-semibold">{formatCurrency(perDay)}</span> (salary ÷ 30 days). Suggested
             net ≈ <span className="font-semibold">{formatCurrency(suggestedNet)}</span>
-            {summary.absentDays > 0 || summary.extraDays > 0 ? (
+            {summary.absentDays > 0 || summary.halfDays > 0 || summary.extraDays > 0 ? (
               <>
                 {" "}
                 (basic{summary.absentDays > 0 ? ` − ${summary.absentDays} absent` : ""}
+                {summary.halfDays > 0 ? ` − ${summary.halfDays} half shift${summary.halfDays === 1 ? "" : "s"}` : ""}
                 {summary.extraDays > 0 ? ` + ${summary.extraDays} extra` : ""})
               </>
             ) : null}
@@ -230,11 +242,22 @@ export function SalaryForm({
           </div>
         )}
 
-        {summary.absentDays > 0 && basicSalaryNum > 0 && (
+        {(summary.absentDays > 0 || summary.halfDays > 0) && basicSalaryNum > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
             <span>
               Suggested deduction: <span className="font-semibold">{formatCurrency(suggestedDeduction)}</span>{" "}
-              ({summary.absentDays} absent {summary.absentDays === 1 ? "day" : "days"} × {formatCurrency(perDay)}/day)
+              (
+              {[
+                summary.absentDays > 0
+                  ? `${summary.absentDays} absent ${summary.absentDays === 1 ? "day" : "days"} × ${formatCurrency(perDay)}/day`
+                  : null,
+                summary.halfDays > 0
+                  ? `${summary.halfDays} half shift${summary.halfDays === 1 ? "" : "s"} × ${formatCurrency(halfDayRate)}/day`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" + ")}
+              )
             </span>
             <button
               type="button"
@@ -243,6 +266,18 @@ export function SalaryForm({
             >
               <RefreshCw className="h-3 w-3" /> Use this
             </button>
+          </div>
+        )}
+
+        {summary.halfDays > 0 && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+            <Hourglass className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              <span className="font-semibold">
+                {summary.halfDays} half shift{summary.halfDays === 1 ? "" : "s"}
+              </span>{" "}
+              this month — days worked under {HALF_SHIFT_HOURS}h, each paid at half a day.
+            </span>
           </div>
         )}
 

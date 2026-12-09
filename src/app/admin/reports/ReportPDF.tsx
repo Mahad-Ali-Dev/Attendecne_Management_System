@@ -11,11 +11,11 @@ Font.registerHyphenationCallback((word) => [word]);
 // item, in the same order, and NAME_WIDTH + these sum to 100. Keep this list
 // the same length as REPORT_COLUMNS — a missing entry leaves a column with no
 // width.
-// A narrower name column leaves more room for the 16 data columns, so the
+// A narrower name column leaves more room for the 18 data columns, so the
 // headings (several are long single words — Productive, Unproductive,
 // Attendance) each get enough width to stay readable instead of crowding.
 const NAME_WIDTH = 12;
-const COLUMN_WIDTHS = [5.5, 5.5, 5.5, 5, 6, 6.5, 5, 4.5, 4.5, 4.5, 4.5, 5, 5, 4.5, 5, 6, 5.5];
+const COLUMN_WIDTHS = [5, 5, 5, 4.5, 5.5, 6, 5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 5, 5.5, 5.5];
 
 const styles = StyleSheet.create({
   page: { paddingTop: 28, paddingHorizontal: 28, paddingBottom: 44, fontSize: 8, fontFamily: "Helvetica", color: "#0b1b2e" },
@@ -115,10 +115,11 @@ export function ReportDocument({
 
         <Text style={styles.note}>
           Rest days are excluded throughout. Required days are the month&apos;s working days (approved leave included);
-          Required hours exclude approved leave. Extra days are rest days the employee worked. Total days worked =
-          Present + Extra days. Paid working days = Present + Extra days + Leaves. Tickets solved is this month&apos;s
-          logged support tickets (support agents only); Ticket avg/day is that divided by the days logged. Absent
-          days do not include today.
+          Required hours exclude approved leave. Extra days are rest days the employee worked. Half shifts are
+          present days worked under 6 hours — each is paid at half a day. Total days worked = Present + Extra days.
+          Paid working days = Present + Extra days + Leaves, less half a day per half shift. Tickets solved is this
+          month&apos;s logged support tickets (support agents only); Ticket avg/day is that divided by the days
+          logged. Absent days do not include today.
         </Text>
 
         <View style={styles.footer} fixed>

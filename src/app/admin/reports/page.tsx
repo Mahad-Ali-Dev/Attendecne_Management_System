@@ -260,8 +260,9 @@ export default async function AdminReportsPage({
       <p className="text-center text-xs text-slate-400">
         Rest days are excluded throughout. Required days are the month&apos;s working days (approved leave
         included); Required hours exclude approved leave so time off doesn&apos;t lower attendance. Extra days
-        are rest days the employee worked. Total days worked = Present + Extra days. Paid working days =
-        Present + Extra days + Leaves. Tickets solved is this month&apos;s logged support tickets (support agents
+        are rest days the employee worked. Half shifts are present days worked under 6 hours — each is paid at
+        half a day. Total days worked = Present + Extra days. Paid working days = Present + Extra days + Leaves,
+        less half a day per half shift. Tickets solved is this month&apos;s logged support tickets (support agents
         only); Ticket avg/day is that divided by the days they logged. Click an employee for their full month.
       </p>
     </div>

@@ -7,6 +7,8 @@ import type { Profile, SalarySlip } from "@/lib/types";
 export interface AttendanceSummary {
   workingDays: number;
   present: number;
+  /** Of the present days, how many were half shifts (worked under 6h, paid at half). */
+  halfShifts: number;
   /** Rest days the employee worked anyway. */
   extra: number;
   absent: number;
@@ -112,6 +114,9 @@ export function SalarySlipDocument({
           <Text style={styles.sectionTitle}>Attendance this month</Text>
           <Line label="Working days" value={attendanceSummary.workingDays} />
           <Line label="Present" value={attendanceSummary.present} />
+          {attendanceSummary.halfShifts > 0 && (
+            <Line label="Half shifts" value={attendanceSummary.halfShifts} />
+          )}
           <Line label="Extra days" value={attendanceSummary.extra} />
           <Line label="On leave" value={attendanceSummary.onLeave} />
           <Line label="Absent" value={attendanceSummary.absent} />

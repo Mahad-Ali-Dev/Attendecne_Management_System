@@ -136,9 +136,18 @@ export function SalarySlipEditor({
                   <td className="px-6 py-3">{formatCurrency((s.performance_bonus ?? 0) + (s.ticket_bonus ?? 0))}</td>
                   <td className="px-6 py-3">{formatCurrency(s.deductions)}</td>
                   <td className="px-6 py-3">
-                    {hist.absentDays > 0 ? (
+                    {hist.absentDays > 0 || hist.halfDays > 0 ? (
                       <span className="text-amber-600">
-                        -{hist.absentDays} {hist.absentDays === 1 ? "day" : "days"}
+                        {[
+                          hist.absentDays > 0
+                            ? `-${hist.absentDays} ${hist.absentDays === 1 ? "day" : "days"}`
+                            : null,
+                          hist.halfDays > 0
+                            ? `${hist.halfDays} half shift${hist.halfDays === 1 ? "" : "s"}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
                       </span>
                     ) : hist.extraDays > 0 ? (
                       <span className="text-emerald-600">

@@ -3,7 +3,7 @@ import { getCurrentProfile } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { SalarySlipView } from "./SalarySlipView";
 import { formatMonthLabel, isWorkingDay, monthKeyOf, pktNow, shiftMonthKey } from "@/lib/format";
-import { leaveDatesSet } from "@/lib/payroll";
+import { leaveDatesSet, isHalfShift } from "@/lib/payroll";
 import type { Attendance, LeaveRequest, SalarySlip } from "@/lib/types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -53,6 +53,7 @@ export default async function SalarySlipPage({
 
   let workingDays = 0;
   let present = 0;
+  let halfShifts = 0;
   let extra = 0;
   let absent = 0;
   let onLeave = 0;
@@ -73,7 +74,11 @@ export default async function SalarySlipPage({
     }
     // A late check-in is still a day present, so it isn't singled out here.
     if (!rec?.check_in) absent++;
-    else present++;
+    else {
+      present++;
+      // Checked in and out but under 6h → a half shift, paid at half a day.
+      if (isHalfShift(rec.check_in, rec.check_out)) halfShifts++;
+    }
   }
 
   const monthLabel = formatMonthLabel(monthKey);
@@ -116,7 +121,7 @@ export default async function SalarySlipPage({
         slip={slip}
         monthLabel={monthLabel}
         monthKey={monthKey}
-        attendanceSummary={{ workingDays, present, extra, absent, onLeave }}
+        attendanceSummary={{ workingDays, present, halfShifts, extra, absent, onLeave }}
       />
     </div>
   );
