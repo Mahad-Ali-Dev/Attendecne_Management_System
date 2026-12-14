@@ -10,10 +10,11 @@ import { requireHR } from "@/lib/data";
  * the employee) with submitted_by set to the HR user. An admin reviews it on the
  * admin Salary page and approves it, which flips it to APPROVED / final.
  *
- * HR can revise any slip, including one an admin already approved: submitting
- * changes writes it back to PENDING, so the admin has to re-approve before it's
- * final (and visible to the employee) again. Upserts on (user_id, month) so
- * re-submitting the same month corrects the slip rather than creating a
+ * HR can revise a slip only while it's not yet approved (pending, or not created
+ * yet). Once an admin approves it, the slip is final and has been sent to the
+ * employee, so it's locked — HR can no longer edit it (an admin corrects an
+ * approved slip by deleting and re-adding it). Upserts on (user_id, month) so
+ * re-submitting the same month corrects the pending slip rather than creating a
  * duplicate. HR has no RLS access to salary_slips, so this runs on the
  * service-role client after requireHR().
  */
@@ -36,6 +37,19 @@ export async function submitSalarySlipForApproval(
   }
 
   const monthStart = `${month}-01`;
+
+  // An approved slip is final and already sent to the employee — HR can't change
+  // it. Ask an admin to delete it first if it genuinely needs correcting.
+  const { data: existing } = await admin
+    .from("salary_slips")
+    .select("status")
+    .eq("user_id", employeeId)
+    .eq("month", monthStart)
+    .maybeSingle();
+  if (existing?.status === "APPROVED") {
+    return { error: "This slip is already approved and sent to the employee. Ask an admin to remove it first." };
+  }
+
   const { error } = await admin.from("salary_slips").upsert(
     {
       user_id: employeeId,

@@ -201,10 +201,11 @@ export function PayrollTable({
                           Approve
                         </button>
                       )}
-                      {/* Once an admin has approved/saved a slip it's final — no Edit
-                          on the admin side (correct it by deleting and re-adding).
-                          HR can still edit, which sends it back for approval. */}
-                      {!(mode === "admin" && slip && !isPending) && (
+                      {/* Once a slip is approved it's final and has been sent to the
+                          employee — so it's locked for everyone. Neither admin nor HR
+                          can edit it; an admin corrects it by deleting and re-adding.
+                          Only not-yet-approved slips (pending, or none yet) are editable. */}
+                      {!(slip && !isPending) && (
                         <button
                           onClick={() => setExpanded(isOpen ? null : emp.id)}
                           className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
