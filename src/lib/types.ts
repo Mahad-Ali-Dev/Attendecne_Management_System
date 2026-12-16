@@ -192,14 +192,19 @@ export interface SiteCategory {
   created_at: string;
 }
 
+/** Which operating system a tracker build is for. */
+export type BuildPlatform = "windows" | "mac";
+
 /**
  * A desktop-agent installer build the admin uploaded for employees to
- * download — lives in Supabase Storage, not a database table; this is just
- * the shape listDesktopBuilds() maps storage objects into.
+ * download — lives in object storage, not a database table; this is just
+ * the shape listDesktopBuilds() maps storage objects into. Each build is for a
+ * specific OS so Windows and Mac users get their own download.
  */
 export interface DesktopBuild {
   path: string;
   filename: string;
+  platform: BuildPlatform;
   size: number;
   uploadedAt: string;
   url: string;

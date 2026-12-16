@@ -7,7 +7,17 @@ import {
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import type { DesktopBuild } from "@/lib/types";
+import type { BuildPlatform, DesktopBuild } from "@/lib/types";
+
+/** The platforms a build can target, with the labels shown in the UI. */
+export const BUILD_PLATFORMS: { value: BuildPlatform; label: string }[] = [
+  { value: "windows", label: "Windows" },
+  { value: "mac", label: "macOS" },
+];
+
+function isBuildPlatform(value: string): value is BuildPlatform {
+  return value === "windows" || value === "mac";
+}
 
 // Backblaze B2 (S3-compatible), not Cloudinary: Cloudinary's free plan hard-caps
 // "raw" files at 10MB account-wide (confirmed via its own usage API — a
@@ -53,10 +63,26 @@ function sanitize(filename: string): string {
   return filename.replace(/[^\w.\- ]/g, "_");
 }
 
+/** The part of a key below the top folder, e.g. "windows/172…__app.zip". */
+function keyBelowFolder(key: string): string {
+  return key.startsWith(`${FOLDER}/`) ? key.slice(FOLDER.length + 1) : key;
+}
+
 function filenameFromKey(key: string): string {
-  const base = key.startsWith(`${FOLDER}/`) ? key.slice(FOLDER.length + 1) : key;
-  const idx = base.indexOf(NAME_SEPARATOR);
-  return idx >= 0 ? base.slice(idx + NAME_SEPARATOR.length) : base;
+  // The last path segment holds "<unique>__<original filename>".
+  const last = keyBelowFolder(key).split("/").pop() ?? "";
+  const idx = last.indexOf(NAME_SEPARATOR);
+  return idx >= 0 ? last.slice(idx + NAME_SEPARATOR.length) : last;
+}
+
+/**
+ * The OS a build is for, read from its key's platform segment
+ * (`tracker-builds/<platform>/…`). Builds uploaded before platforms existed
+ * have no such segment and are treated as Windows (the original single track).
+ */
+function platformFromKey(key: string): BuildPlatform {
+  const first = keyBelowFolder(key).split("/")[0];
+  return isBuildPlatform(first) ? first : "windows";
 }
 
 /** Lists every uploaded desktop-app build, newest first. */
@@ -76,6 +102,7 @@ export async function listDesktopBuilds(): Promise<DesktopBuild[]> {
       return {
         path: key,
         filename: filenameFromKey(key),
+        platform: platformFromKey(key),
         size: o.Size!,
         uploadedAt: (o.LastModified ?? new Date()).toISOString(),
         url,
@@ -95,10 +122,13 @@ export async function listDesktopBuilds(): Promise<DesktopBuild[]> {
  */
 export async function createUploadUrl(
   filename: string,
-  contentType: string
+  contentType: string,
+  platform: BuildPlatform
 ): Promise<{ key: string; url: string } | { error: string }> {
+  if (!isBuildPlatform(platform)) return { error: "Pick Windows or macOS." };
   const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const key = `${FOLDER}/${unique}${NAME_SEPARATOR}${sanitize(filename)}`;
+  // The platform segment lets listDesktopBuilds group builds by OS.
+  const key = `${FOLDER}/${platform}/${unique}${NAME_SEPARATOR}${sanitize(filename)}`;
 
   try {
     const url = await getSignedUrl(
