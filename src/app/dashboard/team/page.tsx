@@ -18,6 +18,7 @@ import {
   pktNow,
   shiftMonthKey,
 } from "@/lib/format";
+import { isOnRosterInMonth, isOnRosterOnDate, userIdsWithRecords } from "@/lib/roster";
 import type { Attendance, LeaveRequest, Profile, ProductivitySession, TicketReport } from "@/lib/types";
 import { Users, UserCheck, UserX, CalendarOff, AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -54,7 +55,15 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
   // so these "whole month" reads only ever return team members' rows.
   const [members, monthAtt, todayAtt, leaves, sessions, tickets, pendingLeaveRaw] = await Promise.all([
     fetchAll<Profile>((f, t) =>
-      supabase.from("profiles").select("*").eq("team_lead_id", lead.id).order("full_name").order("id").range(f, t)
+      supabase
+        .from("profiles")
+        .select("*")
+        .eq("team_lead_id", lead.id)
+        // HR doesn't check in or run the tracker, so they never belong in a team's attendance.
+        .neq("role", "HR")
+        .order("full_name")
+        .order("id")
+        .range(f, t)
     ),
     fetchAll<Attendance>((f, t) =>
       supabase.from("attendance").select("*").gte("work_date", monthStart).lte("work_date", monthEnd).order("id").range(f, t)
@@ -99,6 +108,13 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
   const nowMinutes = nowPkt.getUTCHours() * 60 + nowPkt.getUTCMinutes();
   const isCurrentMonth = monthKey === currentMonthKey;
 
+  // Who's listed. The Month tab lists the picked month's roster — a member
+  // disabled before that month isn't in it, nor is one who joined after it with
+  // nothing recorded in it. The Today tab lists today's roster whatever month is
+  // picked, so a member can be on one and not the other. (Pending leave above
+  // still looks at every member.)
+  const hasRecord = userIdsWithRecords(monthAtt, sessions, tickets);
+
   const rows: TeamRow[] = members.map((m) => {
     const leaveDates = leaveDatesSet(leaveByUser.get(m.id) ?? []);
     const memberSessions = sessByUser.get(m.id) ?? [];
@@ -109,6 +125,10 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
       .filter((r) => r.work_date === todayKey)
       .reduce((sum, r) => sum + r.tickets_solved, 0);
     const todayRec = todayByUser.get(m.id);
+    const inMonth = isOnRosterInMonth(m, monthKey, hasRecord.has(m.id));
+    // "Today" lists only members still on the roster today — someone disabled
+    // before today is out of it (their month figures stay in the month view).
+    const onRosterToday = isOnRosterOnDate(m, todayKey, !!todayRec);
     const onLeaveToday = leaveDates.has(todayKey);
     const restToday = !isWorkingDay(new Date(`${todayKey}T00:00:00Z`), m.off_days);
     const todayStatus: ExtendedStatus = onLeaveToday
@@ -127,6 +147,7 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
     // it's not a rest day or approved leave.
     const trackerOff =
       isCurrentMonth &&
+      onRosterToday &&
       !restToday &&
       !onLeaveToday &&
       !todaySession &&
@@ -144,6 +165,8 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
       isSupport: m.is_support,
       trackerOff,
       lowProductivity,
+      inMonth,
+      onRosterToday,
       todayStatus,
       todayCheckIn: todayRec?.check_in ?? null,
       todayCheckOut: todayRec?.check_out ?? null,
@@ -161,14 +184,18 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
       monthUnproductiveHours: unprodSec / 3600,
       monthTickets: ticketsThisMonth,
     };
-  });
+  }).filter((r) => r.inMonth || r.onRosterToday);
 
-  const presentToday = members.filter((m) => todayByUser.get(m.id)?.check_in).length;
-  const onLeaveTodayCount = rows.filter((r) => r.todayStatus === "ON_LEAVE").length;
-  const absentTodayCount = rows.filter((r) => r.todayStatus === "ABSENT").length;
-  const anySupport = members.some((m) => m.is_support);
-  const trackerOffMembers = rows.filter((r) => r.trackerOff);
-  const lowProductivityMembers = rows.filter((r) => r.lowProductivity);
+  // Every "today" figure counts only members who are on the roster today.
+  const todayRows = rows.filter((r) => r.onRosterToday);
+  const presentToday = todayRows.filter((r) => r.todayCheckIn).length;
+  const onLeaveTodayCount = todayRows.filter((r) => r.todayStatus === "ON_LEAVE").length;
+  const absentTodayCount = todayRows.filter((r) => r.todayStatus === "ABSENT").length;
+  const anySupport = rows.some((r) => r.isSupport);
+  // "Needs attention" is about the team as it stands today, so it never names
+  // someone who has already left (they still show in the month view).
+  const trackerOffMembers = todayRows.filter((r) => r.trackerOff);
+  const lowProductivityMembers = todayRows.filter((r) => r.lowProductivity);
 
   const monthLabel = formatMonthLabel(monthKey);
   const prevMonthKey = shiftMonthKey(monthKey, -1);
@@ -181,7 +208,7 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
         <div>
           <h1 className="text-2xl font-bold text-navy">My Team</h1>
           <p className="mt-1 text-sm text-slate-500">
-            {members.length} {members.length === 1 ? "member" : "members"} · attendance, hours, leave and tracking.
+            {todayRows.length} {todayRows.length === 1 ? "member" : "members"} · attendance, hours, leave and tracking.
           </p>
         </div>
         <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
@@ -231,7 +258,7 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
       )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard icon={<Users className="h-5 w-5" />} label="Team members" value={members.length} />
+        <StatCard icon={<Users className="h-5 w-5" />} label="Team members" value={todayRows.length} />
         <StatCard icon={<UserCheck className="h-5 w-5" />} label="Present today" value={presentToday} accent="text-emerald-600" />
         <StatCard icon={<CalendarOff className="h-5 w-5" />} label="On leave today" value={onLeaveTodayCount} accent="text-brand-600" />
         <StatCard icon={<UserX className="h-5 w-5" />} label="Absent today" value={absentTodayCount} accent="text-red-500" />
@@ -241,7 +268,7 @@ export default async function TeamPage({ searchParams }: { searchParams: { month
         <TeamLeaveReview requests={teamPendingLeave} members={members} />
       )}
 
-      {members.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="card px-6 py-12 text-center text-sm text-slate-400">
           No one is on your team yet. An admin assigns your members.
         </div>

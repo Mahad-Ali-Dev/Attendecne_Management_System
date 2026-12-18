@@ -238,7 +238,8 @@ export default async function EmployeeDetail({
           <CalendarOff className="h-4 w-4 shrink-0" />
           <span>
             This account was <span className="font-semibold">disabled</span> on {formatDate(emp.disabled_at)}. The
-            employee can&apos;t sign in, and they&apos;re excluded from attendance and stats from{" "}
+            employee can&apos;t sign in. They&apos;re hidden from the daily attendance and productivity pages after
+            that day, and excluded from reports, salary and tickets from{" "}
             {formatMonthLabel(shiftMonthKey(emp.disabled_at.slice(0, 7), 1))} onward. All of their past records are
             kept. Re-enable from the settings panel at the bottom.
           </span>

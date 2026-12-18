@@ -5,7 +5,8 @@ import { Avatar } from "@/components/Avatar";
 import { StatCard } from "@/components/StatCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { DateNav } from "@/components/DateNav";
-import { formatDate, formatTime, hoursBetween, isActiveInMonth, pktNow } from "@/lib/format";
+import { formatDate, formatTime, hoursBetween, pktNow } from "@/lib/format";
+import { isOnRosterOnDate } from "@/lib/roster";
 import type { Attendance, Profile } from "@/lib/types";
 import { Users, UserCheck, Clock3, UserX, LifeBuoy } from "lucide-react";
 
@@ -29,6 +30,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: {
       .from("profiles")
       .select("*")
       .neq("role", "ADMIN")
+      // HR doesn't check in or out, so they never belong on the attendance list.
+      .neq("role", "HR")
       .order("full_name"),
     // Also pull the day before — an evening/night shift that started before
     // midnight is filed under the previous day's work_date, so a
@@ -37,12 +40,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: {
     supabase.from("complaints").select("*", { count: "exact", head: true }).eq("status", "OPEN"),
   ]);
 
-  // Disabled employees stay in the months up to and including the one they
-  // were disabled in, and drop off the roster for any day after that — so a
-  // day in a later month simply doesn't list them.
-  const employees = ((profilesData ?? []) as Profile[]).filter((e) =>
-    isActiveInMonth(e.disabled_at, dateKey.slice(0, 7))
-  );
   const attendance = (attendanceData ?? []) as Attendance[];
 
   const recordsByUser = new Map<string, Attendance[]>();
@@ -60,6 +57,13 @@ export default async function AdminDashboard({ searchParams }: { searchParams: {
     if (!recs) return undefined;
     return recs.find((r) => r.check_in && !r.check_out) ?? recs.find((r) => r.work_date === dateKey);
   }
+
+  // Who's listed for this day: a disabled employee is listed up to and including
+  // the day they were disabled and not after, and someone who joined later isn't
+  // listed for the days before they joined — unless they have a record that day.
+  const employees = ((profilesData ?? []) as Profile[]).filter((e) =>
+    isOnRosterOnDate(e, dateKey, !!currentRecordFor(e.id))
+  );
 
   const byUser = new Map(employees.map((e) => [e.id, currentRecordFor(e.id)]));
 

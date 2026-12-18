@@ -3,7 +3,8 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { StatCard } from "@/components/StatCard";
 import { DateNav } from "@/components/DateNav";
 import { ProductivityOverviewTable } from "@/app/admin/productivity/ProductivityOverviewTable";
-import { isActiveInMonth, pktNow } from "@/lib/format";
+import { pktNow } from "@/lib/format";
+import { isOnRosterOnDate, userIdsWithRecords } from "@/lib/roster";
 import type { AppActivity, Profile, ProductivitySession } from "@/lib/types";
 import { Users, TrendingUp, AlertTriangle } from "lucide-react";
 
@@ -39,12 +40,15 @@ export default async function HRProductivityPage({ searchParams }: { searchParam
     supabase.from("app_activity").select("*").eq("work_date", dateKey),
   ]);
 
-  // Drop anyone disabled in an earlier month than the day being viewed.
-  const employees = ((profilesData ?? []) as Profile[]).filter((e) =>
-    isActiveInMonth(e.disabled_at, dateKey.slice(0, 7))
-  );
   const sessions = (sessionsData ?? []) as ProductivitySession[];
   const apps = (appsData ?? []) as AppActivity[];
+  // Who's listed for this day: a disabled employee is listed up to and including
+  // the day they were disabled and not after, and someone who joined later isn't
+  // listed for the days before they joined — unless they tracked something that day.
+  const trackedIds = userIdsWithRecords(sessions, apps);
+  const employees = ((profilesData ?? []) as Profile[]).filter((e) =>
+    isOnRosterOnDate(e, dateKey, trackedIds.has(e.id))
+  );
 
   const trackedCount = sessions.length;
   const flaggedCount = sessions.filter((s) => s.flagged_suspicious).length;

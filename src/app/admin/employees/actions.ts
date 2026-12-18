@@ -35,9 +35,11 @@ export async function setDeviceUserId(employeeId: string, deviceUserId: string) 
 /**
  * Disables (employee left the company) or re-enables a profile. Disabling
  * keeps every record — it just stamps profiles.disabled_at with today's PKT
- * date and bans the auth user so they can't sign in, and from the month after
- * their disable month onward they drop out of attendance and all stats.
- * Re-enabling clears the stamp and lifts the ban. Nothing is ever deleted.
+ * date and bans the auth user so they can't sign in. The daily attendance and
+ * productivity pages stop listing them the day after, and from the month after
+ * their disable month onward they drop out of reports, salary and tickets (see
+ * lib/roster). Re-enabling clears the stamp and lifts the ban. Nothing is ever
+ * deleted.
  *
  * Goes through the service-role client: lifting/applying the auth ban needs
  * admin API access anyway, so both writes stay on the one privileged client.

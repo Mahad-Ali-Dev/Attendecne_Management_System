@@ -5,7 +5,8 @@ import { DateNav } from "@/components/DateNav";
 import { ProductivityOverviewTable } from "./ProductivityOverviewTable";
 import { NeedsCategorization } from "./NeedsCategorization";
 import { FlaggedSessionsPanel } from "./FlaggedSessionsPanel";
-import { isActiveInMonth, pktNow } from "@/lib/format";
+import { pktNow } from "@/lib/format";
+import { isOnRosterOnDate, userIdsWithRecords } from "@/lib/roster";
 import type { AppActivity, Profile, ProductivitySession, SiteCategory } from "@/lib/types";
 import { Users, TrendingUp, AlertTriangle } from "lucide-react";
 
@@ -38,7 +39,8 @@ export default async function AdminProductivityPage({ searchParams }: { searchPa
     { data: categoriesData },
     { data: flaggedData },
   ] = await Promise.all([
-    supabase.from("profiles").select("*").neq("role", "ADMIN").order("full_name"),
+    // HR doesn't run the tracker, so they never belong on this list.
+    supabase.from("profiles").select("*").neq("role", "ADMIN").neq("role", "HR").order("full_name"),
     supabase.from("productivity_sessions").select("*").eq("work_date", dateKey),
     // Desktop-agent per-app data — both the "Top App" column and the
     // drill-down modal's source.
@@ -59,12 +61,15 @@ export default async function AdminProductivityPage({ searchParams }: { searchPa
       .order("work_date", { ascending: false }),
   ]);
 
-  // Drop anyone disabled in an earlier month than the day being viewed.
-  const employees = ((profilesData ?? []) as Profile[]).filter((e) =>
-    isActiveInMonth(e.disabled_at, dateKey.slice(0, 7))
-  );
   const sessions = (sessionsData ?? []) as ProductivitySession[];
   const apps = (appsData ?? []) as AppActivity[];
+  // Who's listed for this day: a disabled employee is listed up to and including
+  // the day they were disabled and not after, and someone who joined later isn't
+  // listed for the days before they joined — unless they tracked something that day.
+  const trackedIds = userIdsWithRecords(sessions, apps);
+  const employees = ((profilesData ?? []) as Profile[]).filter((e) =>
+    isOnRosterOnDate(e, dateKey, trackedIds.has(e.id))
+  );
   const categorized = new Set(((categoriesData ?? []) as SiteCategory[]).map((c) => c.hostname));
   const needsCategorization = Array.from(
     new Set(

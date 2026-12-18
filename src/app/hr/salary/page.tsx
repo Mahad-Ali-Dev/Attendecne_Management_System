@@ -4,7 +4,8 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/fetchAll";
 import { StatCard } from "@/components/StatCard";
 import { PayrollTable } from "@/app/admin/salary/PayrollTable";
-import { formatMonthLabel, isActiveInMonth, monthKeyOf, pktNow, shiftMonthKey } from "@/lib/format";
+import { formatMonthLabel, monthKeyOf, pktNow, shiftMonthKey } from "@/lib/format";
+import { isOnRosterInMonth, userIdsWithRecords } from "@/lib/roster";
 import type { Attendance, LeaveRequest, Profile, SalarySlip, TicketReport } from "@/lib/types";
 import { Users, CheckCircle2, Clock3, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -77,9 +78,17 @@ export default async function HRSalaryPage({
     ),
   ]);
 
-  const employees = profiles.filter((e) => isActiveInMonth(e.disabled_at, monthKey));
+  // Someone disabled before this month began is no longer on payroll for it, and
+  // someone who joined after it wasn't yet; the month they left (and every
+  // earlier one) still lists them. Anyone with attendance, tickets or a slip in
+  // the month is listed whatever their profile date says.
+  const monthSlips = slips.filter((s) => s.month.slice(0, 7) === monthKey);
+  const hasRecord = userIdsWithRecords(attendance, tickets, monthSlips);
+  const employees = profiles.filter((e) => isOnRosterInMonth(e, monthKey, hasRecord.has(e.id)));
 
-  const slipsThisMonth = slips.filter((s) => s.month.slice(0, 7) === monthKey);
+  // The totals follow the table: a slip only counts for someone who is listed.
+  const rosterIds = new Set(employees.map((e) => e.id));
+  const slipsThisMonth = monthSlips.filter((s) => rosterIds.has(s.user_id));
   const approvedCount = slipsThisMonth.filter((s) => s.status === "APPROVED").length;
   const pendingCount = slipsThisMonth.filter((s) => s.status === "PENDING").length;
   const notSubmitted = Math.max(0, employees.length - slipsThisMonth.length);

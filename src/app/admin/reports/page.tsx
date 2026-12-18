@@ -6,11 +6,11 @@ import { DownloadReportButton } from "./DownloadReportButton";
 import { fetchAll } from "@/lib/fetchAll";
 import {
   formatMonthLabel,
-  isActiveInMonth,
   monthKeyOf,
   pktNow,
   shiftMonthKey,
 } from "@/lib/format";
+import { isOnRosterInMonth, userIdsWithRecords } from "@/lib/roster";
 import { leaveDatesSet } from "@/lib/payroll";
 import { REPORT_COLUMNS, buildReportRow } from "@/lib/report";
 import type {
@@ -74,6 +74,8 @@ export default async function AdminReportsPage({
         .from("profiles")
         .select("*")
         .neq("role", "ADMIN")
+        // HR doesn't check in or out or run the tracker, so there's nothing to report.
+        .neq("role", "HR")
         .order("full_name")
         .order("id")
         .range(from, to),
@@ -129,13 +131,14 @@ export default async function AdminReportsPage({
     if (t.tickets_solved > 0) ticketDaysByUser.set(t.user_id, (ticketDaysByUser.get(t.user_id) ?? 0) + 1);
   }
 
-  // Someone who registered after this month ended wasn't an employee yet; and
-  // someone disabled before this month began has left — both drop out, while a
-  // disabled employee's leaving month and every earlier month still include
-  // them, so a past month's report never silently changes once they go.
-  const employees = profiles.filter(
-    (e) => e.created_at.slice(0, 10) <= monthEnd && isActiveInMonth(e.disabled_at, monthKey),
-  );
+  // Someone who joined after this month wasn't an employee yet; and someone
+  // disabled before this month began has left — both drop out, while a disabled
+  // employee's leaving month and every earlier month still include them, so a
+  // past month's report never silently changes once they go. Anyone with
+  // attendance, tracking or tickets in the month is listed whatever their
+  // profile date says.
+  const hasRecord = userIdsWithRecords(attendance, sessions, tickets);
+  const employees = profiles.filter((e) => isOnRosterInMonth(e, monthKey, hasRecord.has(e.id)));
 
   const rows = employees.map((emp) =>
     buildReportRow(

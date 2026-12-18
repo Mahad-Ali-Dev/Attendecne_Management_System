@@ -14,6 +14,10 @@ export interface TeamRow {
   isSupport: boolean;
   trackerOff: boolean;
   lowProductivity: boolean;
+  /** On the picked month's roster — the Month tab lists these. */
+  inMonth: boolean;
+  /** On today's roster — the Today tab lists these, whatever month is picked. */
+  onRosterToday: boolean;
   todayStatus: ExtendedStatus;
   // Today
   todayCheckIn: string | null;
@@ -58,6 +62,9 @@ export function TeamMembersTable({
 }) {
   const [view, setView] = useState<"today" | "month">("today");
   const monthShort = monthLabel.split(" ")[0];
+  // Each tab has its own roster: today's for Today, the picked month's for the month.
+  const todayRows = rows.filter((r) => r.onRosterToday);
+  const monthRows = rows.filter((r) => r.inMonth);
 
   const tabClass = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-xs font-semibold transition ${
@@ -130,7 +137,7 @@ export function TeamMembersTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {rows.map((r) => {
+              {todayRows.map((r) => {
                 const tint = r.trackerOff ? "bg-red-50" : r.lowProductivity ? "bg-amber-50" : "";
                 const tracked = r.todayTrackedHours > 0;
                 return (
@@ -176,7 +183,7 @@ export function TeamMembersTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {rows.map((r) => {
+              {monthRows.map((r) => {
                 const tint = r.trackerOff ? "bg-red-50" : r.lowProductivity ? "bg-amber-50" : "";
                 return (
                   <tr key={r.id} className={`text-slate-600 ${tint}`}>
@@ -203,6 +210,13 @@ export function TeamMembersTable({
           </table>
         )}
       </div>
+
+      {view === "today" && todayRows.length === 0 && (
+        <p className="px-6 py-8 text-center text-sm text-slate-400">No one on the team is active today.</p>
+      )}
+      {view === "month" && monthRows.length === 0 && (
+        <p className="px-6 py-8 text-center text-sm text-slate-400">No one was on the team in {monthLabel}.</p>
+      )}
 
       <p className="border-t border-slate-100 px-6 py-3 text-center text-xs text-slate-400">
         {view === "today"

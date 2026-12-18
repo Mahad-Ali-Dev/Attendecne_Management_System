@@ -29,10 +29,12 @@ create table if not exists public.profiles (
   -- The date an admin disabled this profile (employee left the company), or
   -- NULL while they're active. Disabling never deletes anything: the row and
   -- every attendance/salary/leave record it owns stay put. A disabled
-  -- employee can't sign in (their auth user is banned too), and they drop out
-  -- of attendance and stats from the month AFTER their disable month onward —
-  -- disabled 15 Oct still counts for all of October and every earlier month,
-  -- but not November or later. Re-enabling clears this back to NULL.
+  -- employee can't sign in (their auth user is banned too). The daily pages
+  -- (attendance, productivity) list them up to and including this date and not
+  -- after; the monthly pages (reports, salary, tickets) keep them for the month
+  -- they were disabled in and every earlier one — disabled 15 Oct still counts
+  -- for all of October, but not November or later. Re-enabling clears this back
+  -- to NULL.
   disabled_at     date,
   -- Whether this employee is a customer-support agent. Admin-set, not chosen
   -- at registration. Only support agents get the daily ticket-log screen and

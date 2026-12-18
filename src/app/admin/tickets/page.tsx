@@ -6,11 +6,11 @@ import { TicketsAgentList, type AgentTicketRow } from "./TicketsAgentList";
 import { fetchAll } from "@/lib/fetchAll";
 import {
   formatMonthLabel,
-  isActiveInMonth,
   monthKeyOf,
   pktNow,
   shiftMonthKey,
 } from "@/lib/format";
+import { isOnRosterInMonth } from "@/lib/roster";
 import type { Profile, TicketReport } from "@/lib/types";
 import { Ticket, Users, Sigma, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -39,12 +39,6 @@ export default async function AdminTicketsPage({
     ),
   ]);
 
-  // Disabled agents follow the same month boundary as every other stat: they
-  // stay in the month they left and earlier, and drop out afterwards.
-  const agents = ((profilesData.data ?? []) as Profile[]).filter((e) =>
-    isActiveInMonth(e.disabled_at, monthKey)
-  );
-
   // Per agent: a date→count map for the month, plus a running all-time total.
   const monthCounts = new Map<string, Map<string, number>>();
   const allTimeByUser = new Map<string, number>();
@@ -56,6 +50,13 @@ export default async function AdminTicketsPage({
       m.set(r.work_date, (m.get(r.work_date) ?? 0) + r.tickets_solved);
     }
   }
+
+  // Disabled agents follow the same month boundary as every other stat: they
+  // stay in the month they left and earlier, and drop out afterwards. Someone
+  // who joined after this month isn't listed for it unless they logged tickets.
+  const agents = ((profilesData.data ?? []) as Profile[]).filter((e) =>
+    isOnRosterInMonth(e, monthKey, monthCounts.has(e.id))
+  );
 
   // The day columns: 1..today for the current month, else the whole month.
   const [year, month] = monthKey.split("-").map(Number);

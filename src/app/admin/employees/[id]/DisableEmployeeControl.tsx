@@ -49,8 +49,9 @@ export function DisableEmployeeControl({
       {isDisabled ? (
         <>
           <p className="mb-2 text-xs text-slate-400">
-            Disabled on {formatDate(disabledAt)}. They can&apos;t sign in and are left out of attendance and
-            stats from the next month on. Their past records are untouched. Re-enable to restore access.
+            Disabled on {formatDate(disabledAt)}. They can&apos;t sign in. After that day they&apos;re hidden from
+            the daily attendance and productivity pages, and from reports, salary and tickets from the next
+            month on. Their past records are untouched. Re-enable to restore access.
           </p>
           <button
             type="button"
@@ -66,7 +67,8 @@ export function DisableEmployeeControl({
         <>
           <p className="mb-2 text-xs text-slate-500">
             Disable {employeeName}? They&apos;ll be signed out and blocked from logging in. Nothing is
-            deleted — they stay in this and earlier months&apos; stats, and drop out from next month on.
+            deleted — they&apos;re hidden from daily attendance and productivity after today, stay in this
+            and earlier months&apos; reports and salary, and drop out from next month on.
           </p>
           <div className="flex gap-2">
             <button
@@ -94,8 +96,8 @@ export function DisableEmployeeControl({
       ) : (
         <>
           <p className="mb-2 text-xs text-slate-400">
-            Use this when someone leaves the company. It blocks their login and removes them from stats
-            going forward, without deleting any of their history.
+            Use this when someone leaves the company. It blocks their login and removes them from daily
+            attendance, productivity and later months&apos; stats, without deleting any of their history.
           </p>
           <button
             type="button"
